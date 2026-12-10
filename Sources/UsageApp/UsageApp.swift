@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        EditMenu.install()
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--usage") { runDaily(args: args, index: i) }
         if let i = args.firstIndex(of: "--demo-widget") {

@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var panel: PanelController!
     private var hotKey: HotKey!
     private var statusItem: NSStatusItem!
+    private let promptWindow = SystemPromptWindow()
 
     static func main() {
         let app = NSApplication.shared
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        EditMenu.install()
         do {
             model = AppModel(store: try PromptStore(url: try BriefShared.databaseURL()))
         } catch {
@@ -29,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel = PanelController(model: model)
         hotKey = HotKey { [weak self] in self?.panel.toggle() }
         let args = CommandLine.arguments
-        let cliMode = ["--import", "--optimize", "--demo"].contains(where: args.contains)
+        let cliMode = ["--import", "--optimize", "--demo", "--demo-prompt"].contains(where: args.contains)
         if !cliMode {
             // Les modes CLI tournent à côté de l'app installée : ni raccourci ni icône en double.
             registerHotKey(id: UserDefaults.standard.string(forKey: "hotkey") ?? HotKey.presets[0].id)
@@ -72,6 +74,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     exit(1)
                 }
             }
+            return
+        }
+        if args.contains("--demo-prompt") {
+            // Éditeur du prompt système, pour les captures (n'enregistre rien tant qu'on ne clique pas).
+            promptWindow.show()
             return
         }
         if let demo = DemoMode.fromArguments() {
@@ -149,6 +156,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             i.state = hotKey.combo == c ? .on : .off
             return i
         }))
+        let prompt = item(String(localized: "Prompt système…"), #selector(openSystemPrompt))
+        if SystemPrompt.isCustomized(.current) { prompt.state = .mixed }
+        menu.addItem(prompt)
         let login = item("Lancer à l'ouverture de session", #selector(toggleLogin))
         login.state = LoginItem.isEnabled ? .on : .off
         menu.addItem(login)
@@ -175,6 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openPanel() { panel.show() }
+    @objc private func openSystemPrompt() { promptWindow.show() }
     @objc private func openLibrary() {
         panel.show()
         if !model.showLibrary { model.toggleLibrary() }

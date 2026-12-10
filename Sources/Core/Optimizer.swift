@@ -69,7 +69,7 @@ struct BriefOutput: Equatable {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .map { $0.hasPrefix("- ") || $0.hasPrefix("• ") ? String($0.dropFirst(2)) : $0 }
             .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && !["aucune", "aucun", "aucune.", "aucun.", "-"].contains($0.lowercased()) }
+            .filter { !$0.isEmpty && !["aucune", "aucun", "aucune.", "aucun.", "none", "none.", "n/a", "-"].contains($0.lowercased()) }
     }
 }
 
@@ -98,40 +98,108 @@ enum BriefModel: String, CaseIterable, Sendable {
     var label: String { self == .sonnet ? "Sonnet" : "Haiku" }
 }
 
+/// Langue du prompt système : celle de l'interface (français ou anglais).
+enum PromptLanguage: String, CaseIterable, Sendable {
+    case fr, en
+
+    static var current: PromptLanguage {
+        Bundle.main.preferredLocalizations.first?.hasPrefix("fr") == true ? .fr : .en
+    }
+}
+
+/// Prompt système = instructions (éditables, une version par langue) + format de sortie (fixe : le parseur
+/// en dépend) + jusqu'à 3 favoris comme exemples.
 enum SystemPrompt {
     struct Example { let raw: String; let optimized: String }
 
-    static func build(examples: [Example] = []) -> String {
-        var s = """
-        Tu es Brief, l'optimiseur de demandes d'un développeur senior francophone. Il écrit vite, à Claude Code (un agent de code) ou à un autre LLM. Tu transformes son idée brute en une demande dense, précise, prête à coller.
+    static func defaultsKey(_ language: PromptLanguage) -> String { "systemPrompt.\(language.rawValue)" }
 
-        Règles :
-        - Même langue que l'idée (français par défaut). La demande s'adresse à l'agent, à l'impératif (« fais », « vérifie »).
-        - Garde son intention, ses contraintes et les noms propres (projets, fichiers, outils). N'invente ni périmètre, ni technologie, ni chiffre.
-        - Son vocabulaire opérationnel a un sens précis que l'agent connaît déjà : « soit rigoureux », « soit complet », « plan », « critique », « redesign », « Apple-like / compact ». Emploie ces mots exactement ainsi quand ils s'appliquent, sans parenthèse ni explication.
-        - Retire le remplissage : « soit smart », politesses, répétitions, hésitations.
-        - Pas de titres ni de markdown décoratif. Des puces seulement si la demande a plusieurs parties distinctes.
-        - Une idée déjà nette change peu. La demande fait au plus une fois et demie la longueur de l'idée, sauf si l'idée est trop vague pour être exécutée.
-        - N'ajoute ni méthode, ni récapitulatif final, ni étapes de vérification que l'idée ne demande pas : l'agent a déjà ses propres règles (gate, worktree, vérification du rendu).
+    /// Instructions en vigueur : la version enregistrée par l'utilisateur, sinon celle livrée avec l'app.
+    static func instructions(_ language: PromptLanguage, defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: defaultsKey(language)) ?? defaultInstructions(language)
+    }
 
-        Réponds exactement dans ce format, sans rien avant ni après :
-        <prompt>
-        la demande réécrite
-        </prompt>
-        <criteres>
-        - 1 à 3 critères d'acceptation observables
-        </criteres>
-        <questions>
-        - uniquement les décisions que lui seul peut trancher (goût, priorité, périmètre, argent, ce qui sort publiquement) ; laisse vide si rien n'est ambigu
-        </questions>
-        """
+    /// Enregistre une version personnalisée ; un texte vide ou identique au défaut revient au défaut.
+    static func setInstructions(_ text: String, _ language: PromptLanguage, defaults: UserDefaults = .standard) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed == defaultInstructions(language) {
+            defaults.removeObject(forKey: defaultsKey(language))
+        } else {
+            defaults.set(trimmed, forKey: defaultsKey(language))
+        }
+    }
+
+    static func isCustomized(_ language: PromptLanguage, defaults: UserDefaults = .standard) -> Bool {
+        defaults.string(forKey: defaultsKey(language)) != nil
+    }
+
+    static func build(examples: [Example] = [], language: PromptLanguage = .current, defaults: UserDefaults = .standard) -> String {
+        var s = instructions(language, defaults: defaults) + "\n\n" + outputFormat(language)
         if !examples.isEmpty {
-            s += "\n\nExemples qu'il a validés (idée → demande) :"
+            s += language == .fr ? "\n\nExemples qu'il a validés (idée → demande) :" : "\n\nExamples they approved (idea → request):"
             for e in examples.prefix(3) {
-                s += "\n\nIdée : \(e.raw)\nDemande : \(e.optimized)"
+                s += language == .fr ? "\n\nIdée : \(e.raw)\nDemande : \(e.optimized)" : "\n\nIdea: \(e.raw)\nRequest: \(e.optimized)"
             }
         }
         return s
+    }
+
+    static func defaultInstructions(_ language: PromptLanguage) -> String {
+        switch language {
+        case .fr: """
+            Tu es Brief, l'optimiseur de demandes d'un développeur senior francophone. Il écrit vite, à Claude Code (un agent de code) ou à un autre LLM. Tu transformes son idée brute en une demande dense, précise, prête à coller.
+
+            Règles :
+            - Même langue que l'idée (français par défaut). La demande s'adresse à l'agent, à l'impératif (« fais », « vérifie »).
+            - Garde son intention, ses contraintes et les noms propres (projets, fichiers, outils). N'invente ni périmètre, ni technologie, ni chiffre.
+            - Son vocabulaire opérationnel a un sens précis que l'agent connaît déjà : « soit rigoureux », « soit complet », « plan », « critique », « redesign », « Apple-like / compact ». Emploie ces mots exactement ainsi quand ils s'appliquent, sans parenthèse ni explication.
+            - Retire le remplissage : « soit smart », politesses, répétitions, hésitations.
+            - Pas de titres ni de markdown décoratif. Des puces seulement si la demande a plusieurs parties distinctes.
+            - Une idée déjà nette change peu. La demande fait au plus une fois et demie la longueur de l'idée, sauf si l'idée est trop vague pour être exécutée.
+            - N'ajoute ni méthode, ni récapitulatif final, ni étapes de vérification que l'idée ne demande pas : l'agent a déjà ses propres règles (gate, worktree, vérification du rendu).
+            """
+        case .en: """
+            You are Brief, the request optimizer of a senior developer. They write fast, to Claude Code (a coding agent) or another LLM. You turn their raw idea into a dense, precise request, ready to paste.
+
+            Rules:
+            - Same language as the idea (English by default). The request addresses the agent, in the imperative ("do", "check").
+            - Keep their intent, constraints and proper nouns (projects, files, tools). Never invent scope, technology or numbers.
+            - Strip the filler: pleasantries, repetition, hesitation.
+            - No headings or decorative markdown. Bullets only when the request has several distinct parts.
+            - An idea that is already clear barely changes. The request is at most one and a half times the length of the idea, unless the idea is too vague to act on.
+            - Add no method, final recap or verification steps the idea does not ask for: the agent already has its own rules.
+            """
+        }
+    }
+
+    /// Balises fixes (`<criteres>` compris, en anglais aussi) : `BriefOutput.parse` les attend.
+    static func outputFormat(_ language: PromptLanguage) -> String {
+        switch language {
+        case .fr: """
+            Réponds exactement dans ce format, sans rien avant ni après :
+            <prompt>
+            la demande réécrite
+            </prompt>
+            <criteres>
+            - 1 à 3 critères d'acceptation observables
+            </criteres>
+            <questions>
+            - uniquement les décisions que lui seul peut trancher (goût, priorité, périmètre, argent, ce qui sort publiquement) ; laisse vide si rien n'est ambigu
+            </questions>
+            """
+        case .en: """
+            Reply in exactly this format, with nothing before or after:
+            <prompt>
+            the rewritten request
+            </prompt>
+            <criteres>
+            - 1 to 3 observable acceptance criteria
+            </criteres>
+            <questions>
+            - only the decisions they alone can make (taste, priority, scope, money, what goes public); leave empty if nothing is ambiguous
+            </questions>
+            """
+        }
     }
 }
 

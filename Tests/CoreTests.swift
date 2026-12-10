@@ -65,10 +65,39 @@ final class BriefOutputTests: XCTestCase {
 final class SystemPromptTests: XCTestCase {
     func testExamplesAreCappedAtThree() {
         let ex = (1...5).map { SystemPrompt.Example(raw: "idee\($0)", optimized: "demande\($0)") }
-        let s = SystemPrompt.build(examples: ex)
+        let s = SystemPrompt.build(examples: ex, language: .fr, defaults: defaults)
         XCTAssertTrue(s.contains("idee3"))
         XCTAssertFalse(s.contains("idee4"))
         XCTAssertTrue(s.contains("<criteres>"))
+    }
+
+    private var defaults: UserDefaults!
+    override func setUp() {
+        defaults = UserDefaults(suiteName: "brief.tests.\(UUID().uuidString)")
+    }
+
+    func testCustomInstructionsReplaceDefaultButKeepFormat() {
+        SystemPrompt.setInstructions("  Sois bref.  ", .en, defaults: defaults)
+        XCTAssertTrue(SystemPrompt.isCustomized(.en, defaults: defaults))
+        XCTAssertFalse(SystemPrompt.isCustomized(.fr, defaults: defaults))
+        let s = SystemPrompt.build(language: .en, defaults: defaults)
+        XCTAssertTrue(s.hasPrefix("Sois bref.\n\n"))
+        XCTAssertFalse(s.contains("You are Brief"))
+        XCTAssertTrue(s.contains("<prompt>") && s.contains("<criteres>") && s.contains("<questions>"))
+        XCTAssertTrue(SystemPrompt.build(language: .fr, defaults: defaults).hasPrefix("Tu es Brief"))
+    }
+
+    func testResetToDefaultWhenEmptyOrIdentical() {
+        SystemPrompt.setInstructions("x", .fr, defaults: defaults)
+        SystemPrompt.setInstructions("   ", .fr, defaults: defaults)
+        XCTAssertFalse(SystemPrompt.isCustomized(.fr, defaults: defaults))
+        SystemPrompt.setInstructions(SystemPrompt.defaultInstructions(.fr) + "\n", .fr, defaults: defaults)
+        XCTAssertFalse(SystemPrompt.isCustomized(.fr, defaults: defaults))
+        XCTAssertEqual(SystemPrompt.instructions(.fr, defaults: defaults), SystemPrompt.defaultInstructions(.fr))
+    }
+
+    func testEnglishNoneIsEmpty() {
+        XCTAssertEqual(BriefOutput.bullets("- None"), [])
     }
 
     func testArgumentsDisableToolsAndPersistence() {
