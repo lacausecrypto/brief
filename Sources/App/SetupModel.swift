@@ -8,31 +8,23 @@ import WidgetKit
 /// dans son navigateur et le dépôt du widget, tous deux détectés sans qu'il ait à le signaler.
 @MainActor @Observable
 final class SetupModel {
-    struct Step: Equatable {
-        enum Phase: Equatable { case pending, running, done, failed }
-        var phase: Phase
-        var detail: String
-
-        static func pending(_ d: String) -> Step { Step(phase: .pending, detail: d) }
-        static func running(_ d: String) -> Step { Step(phase: .running, detail: d) }
-        static func done(_ d: String) -> Step { Step(phase: .done, detail: d) }
-        static func failed(_ d: String) -> Step { Step(phase: .failed, detail: d) }
-        var isDone: Bool { phase == .done }
-    }
-
     // Étapes guidées
     var needsMove = false
-    var location = Step.pending(String(localized: "Brief tourne depuis l'image disque : il doit être copié dans Applications pour que le widget apparaisse."))
-    var cli = Step.running(String(localized: "Recherche…"))
-    var account = Step.pending(String(localized: "Ton compte Claude (Pro, Max ou facturation API)."))
-    var trial = Step.pending(String(localized: "Brief réécrit une idée pour vérifier que tout fonctionne."))
-    var widget = Step.pending(String(localized: "Clic droit sur le bureau, puis « Modifier les widgets… »."))
+    var location = SetupStep.pending(String(localized: "\(AppName.current) tourne depuis l'image disque : il doit être copié dans Applications pour que le widget apparaisse."))
+    var cli = SetupStep.running(String(localized: "Recherche…"))
+    var account = SetupStep.pending(String(localized: "Ton compte Claude (Pro, Max ou facturation API)."))
+    var trial = SetupStep.pending(String(localized: "Brief réécrit une idée pour vérifier que tout fonctionne."))
+    let widgetWatch = WidgetWatch(kind: "BriefWidget")
+    var widget: SetupStep {
+        get { widgetWatch.step }
+        set { widgetWatch.step = newValue }
+    }
     // Réglé automatiquement
-    var loginItem = Step.running("")
-    var hotKey = Step.running("")
-    var history = Step.running(String(localized: "Import…"))
+    var loginItem = SetupStep.running("")
+    var hotKey = SetupStep.running("")
+    var history = SetupStep.running(String(localized: "Import…"))
     // Facultatif
-    var paste = Step.pending("")
+    var paste = SetupStep.pending("")
 
     var trialIdea = PromptLanguage.current == .fr
         ? "ajoute un mode sombre à mon site, propre, sans rien casser"
@@ -41,8 +33,6 @@ final class SetupModel {
     var useConsole = false
     var manualLoginURL: URL?
     var loginCode = ""
-    var widgetsHidden = false
-    var widgetDetection = true
     var isRunning = false
     var shortcut: String?
 
@@ -54,7 +44,7 @@ final class SetupModel {
     @ObservationIgnored var onFinish: () -> Void = {}
     @ObservationIgnored private var resolved: ClaudeCLI?
     @ObservationIgnored private var chain: Task<Void, Never>?
-    @ObservationIgnored private var pollers: [Task<Void, Never>] = []
+    @ObservationIgnored private var pastePoller: Task<Void, Never>?
     @ObservationIgnored private var login: LoginSession?
     @ObservationIgnored private var importing = false
 
@@ -68,20 +58,13 @@ final class SetupModel {
     func appear() {
         refreshAutomatic()
         Task { await refreshClaude() }
-        pollers = [
-            Task { [weak self] in
-                while !Task.isCancelled {
-                    await self?.checkWidget()
-                    try? await Task.sleep(for: .seconds(2))
-                }
-            },
-            Task { [weak self] in
-                while !Task.isCancelled {
-                    self?.checkPaste()
-                    try? await Task.sleep(for: .seconds(1.5))
-                }
-            },
-        ]
+        widgetWatch.start()
+        pastePoller = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.checkPaste()
+                try? await Task.sleep(for: .seconds(1.5))
+            }
+        }
         // Relance après le déplacement dans Applications : on reprend là où le clic s'était arrêté.
         if UserDefaults.standard.bool(forKey: "setup.autoContinue") {
             UserDefaults.standard.removeObject(forKey: "setup.autoContinue")
@@ -90,8 +73,9 @@ final class SetupModel {
     }
 
     func disappear() {
-        pollers.forEach { $0.cancel() }
-        pollers = []
+        widgetWatch.stop()
+        pastePoller?.cancel()
+        pastePoller = nil
         cancel()
     }
 
@@ -133,26 +117,10 @@ final class SetupModel {
         do {
             let moved = try await AppMover.move(Bundle.main.bundleURL, to: SetupPaths.applications)
             UserDefaults.standard.set(true, forKey: "setup.autoContinue")
-            Self.relaunch(moved)
+            AppRelauncher.relaunch(moved)
         } catch {
             location = .failed(error.localizedDescription)
         }
-    }
-
-    /// Relance depuis la copie, une fois ce process terminé (sinon le raccourci global serait encore pris).
-    static func relaunch(_ app: URL) {
-        let pid = ProcessInfo.processInfo.processIdentifier
-        let waiter = Process()
-        waiter.executableURL = URL(filePath: "/bin/sh")
-        waiter.arguments = ["-c", "while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$0\"", app.path]
-        do {
-            try waiter.run()
-        } catch {
-            let alert = NSAlert(error: error)
-            alert.runModal()
-            return
-        }
-        NSApp.terminate(nil)
     }
 
     // MARK: Claude Code
@@ -324,40 +292,6 @@ final class SetupModel {
             try? app.store.delete(id: id)
             throw error
         }
-    }
-
-    // MARK: Widget
-
-    private func checkWidget() async {
-        widgetsHidden = Self.widgetsHiddenOnDesktop
-        do {
-            let configs = try await WidgetCenter.shared.currentConfigurations()
-            widgetDetection = true
-            if configs.contains(where: { $0.kind == "BriefWidget" }) {
-                widget = .done(String(localized: "Le widget est en place."))
-            } else if widget.isDone {
-                widget = .pending(String(localized: "Le widget a été retiré."))
-            }
-        } catch {
-            // Sans détection, l'utilisateur confirme lui-même (bouton « C'est fait »).
-            widgetDetection = false
-        }
-    }
-
-    func confirmWidgetManually() {
-        widget = .done(String(localized: "Le widget est en place."))
-    }
-
-    /// Réglages Système → Bureau et Dock → « Afficher les widgets » : sans « Sur le bureau », ils n'y apparaissent pas.
-    static var widgetsHiddenOnDesktop: Bool {
-        let domain = "com.apple.WindowManager" as CFString
-        let stageManager = CFPreferencesCopyAppValue("GloballyEnabled" as CFString, domain) as? Bool ?? false
-        let key = (stageManager ? "StageManagerHideWidgets" : "StandardHideWidgets") as CFString
-        return CFPreferencesCopyAppValue(key, domain) as? Bool ?? false
-    }
-
-    func openDesktopSettings() {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Desktop-Settings.extension")!)
     }
 
     // MARK: Réglé automatiquement

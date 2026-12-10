@@ -51,6 +51,16 @@
         }
       }
     },
+    "%@ détecte le widget dès qu'il est posé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ detects the widget as soon as it's placed."
+          }
+        }
+      }
+    },
     "%@ lus" : {
       "localizations" : {
         "en" : {
@@ -71,12 +81,32 @@
         }
       }
     },
+    "%@ ne peut pas le détecter sur ce Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ can't detect it on this Mac."
+          }
+        }
+      }
+    },
     "%@ tokens" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ tokens"
+          }
+        }
+      }
+    },
+    "%@ tourne depuis l'image disque : il doit être copié dans Applications pour que le widget apparaisse." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is running from the disk image: it must be copied to Applications for the widget to appear."
           }
         }
       }
@@ -161,6 +191,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · ctx moyen %2$@"
+          }
+        }
+      }
+    },
+    "%@, puis glisser" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, then drag"
           }
         }
       }
@@ -498,6 +538,26 @@
         }
       }
     },
+    "Activer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On"
+          }
+        }
+      }
+    },
+    "Activé. Le quota arrive avec ton prochain message dans Claude Code." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On. The quota arrives with your next message in Claude Code."
+          }
+        }
+      }
+    },
     "Ajouté aux favoris" : {
       "localizations" : {
         "en" : {
@@ -638,6 +698,16 @@
         }
       }
     },
+    "Aucune session Claude Code sur ce Mac pour l'instant. Usage Claude se remplit dès la première." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Claude Code session on this Mac yet. Usage Claude fills in from the first one."
+          }
+        }
+      }
+    },
     "Aujourd'hui" : {
       "localizations" : {
         "en" : {
@@ -719,26 +789,6 @@
         }
       }
     },
-    "Brief détecte le widget dès qu'il est posé." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brief detects the widget as soon as it's placed."
-          }
-        }
-      }
-    },
-    "Brief ne peut pas le détecter sur ce Mac." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brief can't detect it on this Mac."
-          }
-        }
-      }
-    },
     "Brief réécrit ton idée avec Haiku…" : {
       "localizations" : {
         "en" : {
@@ -755,26 +805,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Brief rewrites an idea to check that everything works."
-          }
-        }
-      }
-    },
-    "Brief tourne depuis l'image disque : il doit être copié dans Applications pour que le widget apparaisse." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brief is running from the disk image. It must be copied to Applications for the widget to appear."
-          }
-        }
-      }
-    },
-    "Brief, puis glisser" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brief, then drag"
           }
         }
       }
@@ -889,6 +919,16 @@
         }
       }
     },
+    "Claude Code ne transmet le quota qu'à sa statusline. Activer y branche Usage Claude ; ta statusline actuelle reste affichée." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code only passes the quota to its status line. Turning this on hooks Usage Claude into it; your current status line stays as is."
+          }
+        }
+      }
+    },
     "Claude Code ne voit toujours aucun compte." : {
       "localizations" : {
         "en" : {
@@ -955,6 +995,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Click to filter by this project"
+          }
+        }
+      }
+    },
+    "Clic droit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right-click"
           }
         }
       }
@@ -1055,6 +1105,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set up Brief"
+          }
+        }
+      }
+    },
+    "Configurer Usage Claude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Up Usage Claude"
           }
         }
       }
@@ -1460,6 +1520,26 @@
         }
       }
     },
+    "Historique de Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code History"
+          }
+        }
+      }
+    },
+    "Historique de Claude Code trouvé : tout est lu sur ce Mac, rien n'est envoyé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code history found: everything is read on this Mac, nothing is sent."
+          }
+        }
+      }
+    },
     "Humain" : {
       "localizations" : {
         "en" : {
@@ -1530,12 +1610,18 @@
         }
       }
     },
-    "Impossible de copier Brief dans Applications : %@" : {
+    "Impossible de copier %@ dans Applications : %@" : {
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Impossible de copier %1$@ dans Applications : %2$@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't copy Brief to Applications: %@"
+            "value" : "Couldn't copy %1$@ to Applications: %2$@"
           }
         }
       }
@@ -1636,6 +1722,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code update failed: %@"
+          }
+        }
+      }
+    },
+    "La statusline a été changée depuis : Usage Claude n'y touche plus." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The status line has changed since: Usage Claude no longer touches it."
           }
         }
       }
@@ -2218,6 +2314,26 @@
         }
       }
     },
+    "Quota 5 h / 7 j" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 h / 7 d Quota"
+          }
+        }
+      }
+    },
+    "Quota reçu · 5 h : %lld %%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quota received · 5 h: %lld%%"
+          }
+        }
+      }
+    },
     "Raccourci" : {
       "localizations" : {
         "en" : {
@@ -2328,6 +2444,16 @@
         }
       }
     },
+    "Retirer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
     "Retirer ce filtre (Échap : tous)" : {
       "localizations" : {
         "en" : {
@@ -2354,6 +2480,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rework"
+          }
+        }
+      }
+    },
+    "Rien à installer ni à connecter : Usage Claude lit l'historique de Claude Code. Il ne te reste qu'à poser le widget." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to install or connect: Usage Claude reads Claude Code's history. All that's left is placing the widget."
           }
         }
       }
@@ -2394,6 +2530,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try again"
+          }
+        }
+      }
+    },
+    "Réglages de Claude Code illisibles, rien n'a été modifié : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code settings unreadable, nothing was changed: %@"
           }
         }
       }
@@ -2528,6 +2674,16 @@
         }
       }
     },
+    "Statusline d'origine introuvable : rien n'a été modifié." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original status line not found: nothing was changed."
+          }
+        }
+      }
+    },
     "Subagents" : {
       "localizations" : {
         "en" : {
@@ -2574,6 +2730,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Series"
+          }
+        }
+      }
+    },
+    "Ta statusline écrit déjà le quota." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your status line already writes the quota."
           }
         }
       }
@@ -2866,16 +3032,16 @@
     },
     "`%@` n'a pas répondu en %lld s." : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "`%1$@` n'a pas répondu en %2$lld s."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "`%@` didn't respond within %lld s."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "`%1$@` n'a pas répondu en %2$lld s."
           }
         }
       }
@@ -2953,6 +3119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "cache read / input tokens"
+          }
+        }
+      }
+    },
+    "ce n'est pas un objet JSON" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "it's not a JSON object"
           }
         }
       }
@@ -3523,16 +3699,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌥↩ pastes the result straight into the app you came from."
-          }
-        }
-      }
-    },
-    "Clic droit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Right-click"
           }
         }
       }

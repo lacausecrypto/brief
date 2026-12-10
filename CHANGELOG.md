@@ -1,5 +1,13 @@
 # Changelog
 
+## Usage Claude 1.1.0 · Assistant de configuration · 2026-12-10
+
+- **Assistant de premier lancement** : une fenêtre courte, sans rien à installer ni à connecter. Elle copie l'app dans Applications si elle tourne depuis l'image disque, indique si un historique de Claude Code existe (rien n'est envoyé), guide la pose du widget et le détecte dès qu'il est posé. Rouvrable par clic droit sur l'icône → Assistant de configuration….
+- **Quota 5 h / 7 j en un clic (facultatif)** : « Activer » branche sur la statusline de Claude Code un script qui écrit `~/.claude/state/rate-limits.json` et relaie la statusline existante, toujours affichée. `settings.json` est sauvegardé avant, « Retirer » restaure l'original à l'identique. Une statusline qui écrit déjà ce fichier est détectée et laissée telle quelle.
+- **Ouverture à la session** enregistrée seulement une fois l'app hors de l'image disque.
+- `--setup check|quota-on|quota-off|move`, `--demo-setup move|start|empty|done`.
+- Brief et Usage Claude partagent désormais le socle de l'assistant (copie dans Applications, relance, guide et détection du widget).
+
 ## Brief 1.1.0 · Assistant de configuration · 2026-12-10
 
 - **Assistant de premier lancement** : un bouton « Configurer » mène d'une installation neuve à un widget qui affiche un vrai prompt, sans terminal ni fichier à éditer. Il copie Brief dans Applications si besoin (image disque, volume en lecture seule) et relance, installe Claude Code par l'installeur officiel ou le met à jour, ouvre la connexion dans le navigateur (code manuel en secours, facturation API en option), fait un premier essai Haiku enregistré dans la bibliothèque, puis détecte le widget posé et signale les widgets masqués sur le bureau.
