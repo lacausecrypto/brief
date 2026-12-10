@@ -13,6 +13,8 @@ final class UsageSetupModel {
     var quota = SetupStep.running(String(localized: "Recherche…"))
     /// `nil` tant que l'état du quota n'a pas pu être lu.
     var quotaFeed: QuotaStatusline.Feed?
+    /// Un quota est déjà lisible (cache de Claude Code ou statusline) : rien à brancher.
+    var quotaReceived = false
     var loginItem = SetupStep.running("")
     let widgetWatch = WidgetWatch(kind: UsageSettings.widgetKind)
     var isRunning = false
@@ -86,13 +88,17 @@ final class UsageSetupModel {
         do {
             let feed = try QuotaStatusline.feed(paths)
             quotaFeed = feed
+            let latest = UsageScanner.latestQuota([.statusline(paths.quota), .claudeCache(AppIdentity.claudeGlobalConfig)])
+            quotaReceived = latest != nil
+            if let pct = latest?.fiveHour?.usedPercentage {
+                quota = .done(String(localized: "Quota reçu · 5 h : \(Int(pct.rounded())) %"))
+                return
+            }
             switch feed {
             case .absent:
-                quota = .pending(String(localized: "Claude Code ne transmet le quota qu'à sa statusline. Activer y branche Usage Claude ; ta statusline actuelle reste affichée."))
+                quota = .pending(String(localized: "Pas encore de quota : Claude Code le garde en cache après une session, ou le transmet à sa statusline. Activer y branche Usage Claude ; ta statusline actuelle reste affichée."))
             case .existing, .ours:
-                if let pct = UsageScanner.readQuota(paths.quota)?.fiveHour?.usedPercentage {
-                    quota = .done(String(localized: "Quota reçu · 5 h : \(Int(pct.rounded())) %"))
-                } else if feed == .ours {
+                if feed == .ours {
                     quota = .done(String(localized: "Activé. Le quota arrive avec ton prochain message dans Claude Code."))
                 } else {
                     quota = .done(String(localized: "Ta statusline écrit déjà le quota."))
@@ -178,7 +184,11 @@ struct UsageSetupView: View {
     @ViewBuilder private var quotaAction: some View {
         switch model.quotaFeed {
         case .absent?:
-            Button("Activer") { model.enableQuota() }.controlSize(.small)
+            if model.quotaReceived {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+            } else {
+                Button("Activer") { model.enableQuota() }.controlSize(.small)
+            }
         case .ours?:
             Button("Retirer") { model.disableQuota() }.controlSize(.small)
         case .existing?:
@@ -230,7 +240,7 @@ struct UsageSetupDemo {
             ? .pending(String(localized: "Aucune session Claude Code sur ce Mac pour l'instant. Usage Claude se remplit dès la première."))
             : .done(String(localized: "Historique de Claude Code trouvé : tout est lu sur ce Mac, rien n'est envoyé."))
         m.quotaFeed = .absent
-        m.quota = .pending(String(localized: "Claude Code ne transmet le quota qu'à sa statusline. Activer y branche Usage Claude ; ta statusline actuelle reste affichée."))
+        m.quota = .pending(String(localized: "Pas encore de quota : Claude Code le garde en cache après une session, ou le transmet à sa statusline. Activer y branche Usage Claude ; ta statusline actuelle reste affichée."))
         if state == .done {
             m.quotaFeed = .ours
             m.quota = .done(String(localized: "Quota reçu · 5 h : \(42) %"))

@@ -75,7 +75,7 @@ final class UsageScannerTests: XCTestCase {
         // Session reprise : recopie l'appel 1 dans un autre fichier.
         try write("-Users-me-atlas/s2.jsonl", [user("suite"), assistant(id: "1"), assistant(id: "3")])
         try write("-Users-me-atlas/s1/subagents/agent-a.jsonl", [assistant(id: "4", model: "claude-haiku-5-5", cacheRead: 0, output: 1_000_000)])
-        let stats = try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        let stats = try UsageScanner.scan(root: root, store: store, quotaSources: [])
         XCTAssertEqual(stats.calls, 4)
         XCTAssertEqual(stats.duplicates, 2)
 
@@ -90,16 +90,16 @@ final class UsageScannerTests: XCTestCase {
 
     func testIncrementalAppendReadsOnlyNewBytesAndKeepsPartialLine() throws {
         try write("-Users-me-atlas/s1.jsonl", [user("idée"), assistant(id: "1")])
-        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
         // Ligne en cours d'écriture (sans \n final) : ignorée jusqu'à ce qu'elle soit complète.
         let url = root.appending(path: "-Users-me-atlas/s1.jsonl")
         let h = try FileHandle(forWritingTo: url)
         try h.seekToEnd(); try h.write(contentsOf: Data(assistant(id: "2").utf8)); try h.close()
-        XCTAssertEqual(try UsageScanner.scan(root: root, store: store, quotaFile: nil).calls, 0)
+        XCTAssertEqual(try UsageScanner.scan(root: root, store: store, quotaSources: []).calls, 0)
         try write("-Users-me-atlas/s1.jsonl", [""], append: true)
-        let s = try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        let s = try UsageScanner.scan(root: root, store: store, quotaSources: [])
         XCTAssertEqual(s.calls, 1)
-        XCTAssertEqual(try UsageScanner.scan(root: root, store: store, quotaFile: nil).filesRead, 0)
+        XCTAssertEqual(try UsageScanner.scan(root: root, store: store, quotaSources: []).filesRead, 0)
         XCTAssertEqual(try store.daily(since: since).reduce(0) { $0 + $1.cost }, 2 * 20.2, accuracy: 1e-6)
     }
 
@@ -108,7 +108,7 @@ final class UsageScannerTests: XCTestCase {
         try write("-Users-me-atlas/s2.jsonl", [user("Mets à jour le dashboard metrics"), assistant(id: "2")])
         try write("-Users-me-atlas/s3.jsonl", [user("analyse", entry: "sdk-cli"), assistant(id: "3")])
         try write("-Users-me-scratchpad/s4.jsonl", [user("sonde", cwd: "/tmp"), assistant(id: "4")])
-        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
         let now = Date(timeIntervalSince1970: 1_796_900_000)
         XCTAssertEqual(try store.report(period: .week, scope: .all, now: now).calls, 4)
         let human = try store.report(period: .week, scope: .human, now: now)
@@ -118,7 +118,7 @@ final class UsageScannerTests: XCTestCase {
 
     func testUnknownModelCountsTokensButFlagsCost() throws {
         try write("-Users-me-atlas/s1.jsonl", [user("x"), assistant(id: "1", model: "claude-futur-9")])
-        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
         let rep = try store.report(period: .week, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000))
         XCTAssertEqual(rep.unpriced, ["claude-futur-9"])
         XCTAssertEqual(rep.cost, 0)
@@ -133,7 +133,7 @@ final class UsageScannerTests: XCTestCase {
             // Historique antérieur aux deux périodes : sans lui, la variation n'est pas calculable.
             assistant(id: "3", ts: "2026-11-20T08:05:00.000Z", cacheRead: 0, output: 1_000_000),
         ])
-        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "Europe/Brussels")!
         let rep = try store.report(period: .week, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000), calendar: cal)
@@ -153,7 +153,7 @@ final class UsageScannerTests: XCTestCase {
             assistant(id: "2", ts: "2026-10-25T12:00:00.000Z", cacheRead: 0),
             assistant(id: "3", ts: "2026-06-20T08:05:00.000Z", cacheRead: 0),
         ])
-        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "Europe/Brussels")!
         let now = Date(timeIntervalSince1970: 1_796_900_000)
@@ -179,7 +179,7 @@ final class UsageScannerTests: XCTestCase {
             user("audit", cwd: "/Users/me/notes"), assistant(id: "4", model: "claude-sonnet-5-5", cacheRead: 0, output: 1_000_000),
             assistant(id: "5", model: "claude-sonnet-5-5", ts: "2026-11-05T08:05:00.000Z", cacheRead: 0, output: 1_000_000),
         ])
-        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
     }
 
     func testExtendedSeriesAddUpToPeriodCost() throws {
@@ -234,13 +234,13 @@ final class UsageScannerTests: XCTestCase {
 
     func testNoDeltaWhenHistoryIsShorterThanPreviousPeriod() throws {
         try write("-Users-me-atlas/s1.jsonl", [user("x"), assistant(id: "1")])
-        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
         let rep = try store.report(period: .week, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000))
         XCTAssertNil(rep.previousCost)
         XCTAssertEqual(Fmt.delta(rep.cost, rep.previousCost), "historique court")
         // Une session isolée bien plus ancienne ne fait pas un historique.
         try write("-Users-me-atlas/s0.jsonl", [user("vieux"), assistant(id: "0", ts: "2026-05-17T08:05:00.000Z")])
-        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
         XCTAssertNil(try store.report(period: .week, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000)).previousCost)
     }
 
@@ -294,5 +294,55 @@ final class UsageQuotaGaugeTests: XCTestCase {
         XCTAssertEqual(level(75), .warning)
         XCTAssertEqual(level(89.9), .warning)
         XCTAssertEqual(level(90), .critical)
+    }
+}
+
+final class UsageQuotaSourceTests: XCTestCase {
+    private var dir: URL!
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appending(path: "quota-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws { try FileManager.default.removeItem(at: dir) }
+
+    private func write(_ name: String, _ json: String) throws -> URL {
+        let url = dir.appending(path: name)
+        try Data(json.utf8).write(to: url)
+        return url
+    }
+
+    /// Forme réelle de `~/.claude.json` (champs inconnus ignorés, précision préférée à l'arrondi).
+    private func claudeJSON(fetchedMs: Int64) -> String {
+        """
+        {"numStartups": 12, "cachedUsageUtilization": {"fetchedAtMs": \(fetchedMs), "accountUuid": "x",
+          "utilization": {"five_hour": {"utilization": 3, "utilization_precise": 2.7, "resets_at": "2026-12-10T22:10:00.407873+00:00"},
+                          "seven_day": {"utilization": 12, "resets_at": "2026-12-13T15:00:00.407895+00:00"},
+                          "seven_day_opus": null, "extra_usage": {"is_enabled": false}}}}
+        """
+    }
+
+    func testReadsClaudeCodeUsageCache() throws {
+        let q = try XCTUnwrap(UsageScanner.readCachedUsage(write(".claude.json", claudeJSON(fetchedMs: 1_796_923_748_499))))
+        XCTAssertEqual(q.capturedAt.timeIntervalSince1970, 1_796_923_748.499, accuracy: 1e-3)
+        XCTAssertEqual(q.fiveHour?.usedPercentage, 2.7)
+        XCTAssertEqual(q.sevenDay?.usedPercentage, 12)
+        XCTAssertEqual(try XCTUnwrap(q.fiveHour?.resetsAt).timeIntervalSince1970, 1_796_940_600.408, accuracy: 1e-3)
+    }
+
+    func testUnexpectedCacheShapeGivesNoQuota() throws {
+        XCTAssertNil(UsageScanner.readCachedUsage(try write("a.json", #"{"numStartups": 3}"#)))
+        XCTAssertNil(UsageScanner.readCachedUsage(try write("b.json", #"{"cachedUsageUtilization": {"fetchedAtMs": 1, "utilization": {"five_hour": null}}}"#)))
+        XCTAssertNil(UsageScanner.readCachedUsage(dir.appending(path: "absent.json")))
+    }
+
+    func testLatestSourceWins() throws {
+        let cache = try write(".claude.json", claudeJSON(fetchedMs: 1_796_923_748_000))
+        let newer = try write("rate-limits.json", #"{"ts": 1796925000, "five_hour": {"used_percentage": 40, "resets_at": 1796940600}}"#)
+        let older = try write("old.json", #"{"ts": 1796900000, "five_hour": {"used_percentage": 1, "resets_at": 1796940600}}"#)
+        XCTAssertEqual(UsageScanner.latestQuota([.statusline(newer), .claudeCache(cache)])?.fiveHour?.usedPercentage, 40)
+        XCTAssertEqual(UsageScanner.latestQuota([.statusline(older), .claudeCache(cache)])?.fiveHour?.usedPercentage, 2.7)
+        XCTAssertNil(UsageScanner.latestQuota([.statusline(dir.appending(path: "rien.json"))]))
     }
 }

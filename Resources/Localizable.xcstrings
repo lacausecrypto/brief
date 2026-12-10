@@ -919,16 +919,6 @@
         }
       }
     },
-    "Claude Code ne transmet le quota qu'à sa statusline. Activer y branche Usage Claude ; ta statusline actuelle reste affichée." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude Code only passes the quota to its status line. Turning this on hooks Usage Claude into it; your current status line stays as is."
-          }
-        }
-      }
-    },
     "Claude Code ne voit toujours aucun compte." : {
       "localizations" : {
         "en" : {
@@ -2078,6 +2068,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No data yet: open Usage Claude to scan your transcripts."
+          }
+        }
+      }
+    },
+    "Pas encore de quota : Claude Code le garde en cache après une session, ou le transmet à sa statusline. Activer y branche Usage Claude ; ta statusline actuelle reste affichée." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No quota yet: Claude Code caches it after a session, or passes it to its status line. Turn On hooks Usage Claude into it; your current status line stays displayed."
           }
         }
       }

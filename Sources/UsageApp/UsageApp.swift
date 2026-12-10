@@ -219,6 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case "check":
                 var line = "USAGE_SETUP location=\(AppLocation.check(Bundle.main.bundleURL) == .ok ? "ok" : "move")"
                 line += " transcripts=\(UsageSetupModel.hasTranscripts()) quota=\(try QuotaStatusline.feed(paths))"
+                line += " cache=\(UsageScanner.QuotaSource.claudeCache(AppIdentity.claudeGlobalConfig).read() != nil)"
                 do {
                     line += " widgets=\(try await DesktopWidgets.count(kind: UsageSettings.widgetKind))"
                 } catch { line += " widgets=\"\(error.localizedDescription)\"" }

@@ -64,7 +64,7 @@ L'icône de la barre des menus affiche le coût du jour. Clic : popover résumé
 
 **Calcul** : scan incrémental de `~/.claude/projects/**/*.jsonl` au lancement puis toutes les 5 min (seuls les octets nouveaux sont relus), agrégé par heure × session × modèle dans SQLite. Coût en équivalent API aux tarifs Anthropic (palier Haiku long, écriture de cache 5 min ×1,25 / 1 h ×2, mode fast ×2), dédoublonnage `message.id + requestId` comme [ccusage](https://github.com/ryoppippi/ccusage), avec qui les totaux journaliers concordent à 0,15 % près. Un modèle sans tarif est signalé, jamais compté à 0 $. Les agrégats restent quand Claude Code purge ses transcripts.
 
-**Quota 5 h / 7 j** (facultatif) : Claude Code ne transmet le quota qu'à sa statusline. Le bouton « Activer » de l'assistant y branche un petit script (`usage-claude-statusline.sh`, sh et `plutil` seulement) qui écrit `~/.claude/state/rate-limits.json` puis relaie ta statusline actuelle, toujours affichée. `settings.json` est sauvegardé avant (`settings.json.usage-claude.bak`) et « Retirer » remet la statusline d'origine à l'identique. Si ta statusline écrit déjà ce fichier, Usage Claude le lit sans rien toucher.
+**Quota 5 h / 7 j** : lu dans le cache que Claude Code tient à jour dans `~/.claude.json` (CLI comme extension d'éditeur), rien à brancher. En complément, facultatif : le bouton « Activer » de l'assistant branche sur la statusline du CLI un petit script (`usage-claude-statusline.sh`, sh et `plutil` seulement) qui écrit `~/.claude/state/rate-limits.json` puis relaie ta statusline actuelle, toujours affichée. `settings.json` est sauvegardé avant (`settings.json.usage-claude.bak`) et « Retirer » remet la statusline d'origine à l'identique. Si ta statusline écrit déjà ce fichier, Usage Claude le lit sans rien toucher. La valeur la plus récente des deux sources gagne.
 
 **Exclure des projets** de l'analyse (sous-chaînes du dossier de projet) :
 
@@ -126,7 +126,7 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [jours] [--human]   # scan, puis coût et tokens par jour (comparable à ccusage)
 "$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y
 "$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
-"$U" --setup check               # état : location=… transcripts=… quota=absent|existing|ours widgets=…
+"$U" --setup check               # état : location=… transcripts=… quota=absent|existing|ours cache=true|false widgets=…
 "$U" --setup quota-on|quota-off|move   # écrit dans la config Claude Code : CLAUDE_CONFIG_DIR=<dossier> pour essayer
 "$U" --demo-setup move|start|empty|done --at x,y
 ```
@@ -194,7 +194,7 @@ The menu bar item shows today's cost. Click: summary popover (key figures, runni
 
 **How it counts**: incremental scan of `~/.claude/projects/**/*.jsonl` at launch and every 5 min (only new bytes are read), aggregated per hour × session × model in SQLite. Cost is the API-equivalent at Anthropic rates (long Haiku tier, cache writes 5 min ×1.25 / 1 h ×2, fast mode ×2), deduplicated on `message.id + requestId` like [ccusage](https://github.com/ryoppippi/ccusage); daily totals match it within 0.15%. A model without a known price is flagged, never counted as $0. Aggregates survive Claude Code's transcript cleanup.
 
-**5 h / 7 d quota** (optional): Claude Code only passes the quota to its status line. The assistant's “Turn On” button hooks a small script into it (`usage-claude-statusline.sh`, sh and `plutil` only) that writes `~/.claude/state/rate-limits.json` and then relays your current status line, which stays displayed. `settings.json` is backed up first (`settings.json.usage-claude.bak`) and “Remove” restores the original status line exactly. If your status line already writes that file, Usage Claude reads it and touches nothing.
+**5 h / 7 d quota**: read from the cache Claude Code keeps up to date in `~/.claude.json` (CLI and editor extensions alike), nothing to hook up. Optionally, the assistant's “Turn On” button also hooks a small script into it (`usage-claude-statusline.sh`, sh and `plutil` only) that writes `~/.claude/state/rate-limits.json` and then relays your current status line, which stays displayed. `settings.json` is backed up first (`settings.json.usage-claude.bak`) and “Remove” restores the original status line exactly. If your status line already writes that file, Usage Claude reads it and touches nothing. The most recent of the two sources wins.
 
 **Exclude projects** from the analysis (substrings of the project folder):
 
@@ -256,7 +256,7 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [days] [--human]    # scan, then cost and tokens per day (comparable to ccusage)
 "$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y
 "$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
-"$U" --setup check               # state: location=… transcripts=… quota=absent|existing|ours widgets=…
+"$U" --setup check               # state: location=… transcripts=… quota=absent|existing|ours cache=true|false widgets=…
 "$U" --setup quota-on|quota-off|move   # writes to Claude Code's config: CLAUDE_CONFIG_DIR=<dir> to try it
 "$U" --demo-setup move|start|empty|done --at x,y
 ```
