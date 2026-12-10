@@ -64,7 +64,7 @@ L'icône de la barre des menus affiche le coût du jour. Clic : popover résumé
 
 **Calcul** : scan incrémental de `~/.claude/projects/**/*.jsonl` au lancement puis toutes les 5 min (seuls les octets nouveaux sont relus), agrégé par heure × session × modèle dans SQLite. Coût en équivalent API aux tarifs Anthropic (palier Haiku long, écriture de cache 5 min ×1,25 / 1 h ×2, mode fast ×2), dédoublonnage `message.id + requestId` comme [ccusage](https://github.com/ryoppippi/ccusage), avec qui les totaux journaliers concordent à 0,15 % près. Un modèle sans tarif est signalé, jamais compté à 0 $. Les agrégats restent quand Claude Code purge ses transcripts.
 
-**Quota 5 h / 7 j** : affiché si `~/.claude/state/rate-limits.json` existe (à écrire depuis ta statusline Claude Code).
+**Quota 5 h / 7 j** (facultatif) : Claude Code ne transmet le quota qu'à sa statusline. Le bouton « Activer » de l'assistant y branche un petit script (`usage-claude-statusline.sh`, sh et `plutil` seulement) qui écrit `~/.claude/state/rate-limits.json` puis relaie ta statusline actuelle, toujours affichée. `settings.json` est sauvegardé avant (`settings.json.usage-claude.bak`) et « Retirer » remet la statusline d'origine à l'identique. Si ta statusline écrit déjà ce fichier, Usage Claude le lit sans rien toucher.
 
 **Exclure des projets** de l'analyse (sous-chaînes du dossier de projet) :
 
@@ -102,6 +102,8 @@ Widgets : clic droit sur le bureau → Modifier les widgets → Brief / Usage Cl
 
 L'ouverture à la session, le raccourci global (premier préréglage libre) et l'import de l'historique sont réglés sans question. Le collage direct (Accessibilité) reste facultatif. Si Claude Code se déconnecte plus tard, le panneau propose « Réparer… ».
 
+**Premier lancement d'Usage Claude** : rien à installer ni à connecter, l'assistant est court (clic droit sur l'icône → Assistant de configuration… pour le rouvrir). Il copie l'app dans Applications si besoin, indique si un historique de Claude Code existe, guide la pose du widget (détecté dès qu'il est posé) et propose le quota 5 h / 7 j en option. L'ouverture à la session est enregistrée une fois l'app hors de l'image disque.
+
 Tests (logique métier : parseurs, prompt système, store, import, tarifs, scan incrémental, rapport) :
 
 ```sh
@@ -124,6 +126,9 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [jours] [--human]   # scan, puis coût et tokens par jour (comparable à ccusage)
 "$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y
 "$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
+"$U" --setup check               # état : location=… transcripts=… quota=absent|existing|ours widgets=…
+"$U" --setup quota-on|quota-off|move   # écrit dans la config Claude Code : CLAUDE_CONFIG_DIR=<dossier> pour essayer
+"$U" --demo-setup move|start|empty|done --at x,y
 ```
 
 **Données de démo** : `bun scripts/demo-data.ts <dossier>` génère 180 jours de transcripts fictifs. Les variables `CLAUDE_CONFIG_DIR`, `USAGE_DATA_DIR` et `BRIEF_DATA_DIR` redirigent les apps vers ce dossier, sans toucher à tes vraies données. Pour l'assistant, `BRIEF_HOME` remplace le dossier personnel (sonde et installation de Claude Code) et `BRIEF_APPLICATIONS_DIR` la destination de la copie. Le GIF se refait avec [`demo/`](demo/) (Remotion).
@@ -133,6 +138,7 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 - Tout reste local : `brief.sqlite` et `usage.sqlite` (SQLite WAL) dans `~/Library/Group Containers/<App Group>/`.
 - Usage Claude ne fait que lire les transcripts. Seul l'appel de Brief au CLI `claude` sort de la machine : sans outils, sans MCP, sans réglages ni persistance de session, depuis un dossier vide pour ne charger aucun `CLAUDE.md` de projet.
 - L'assistant télécharge l'installeur officiel de Claude Code depuis `claude.ai` seulement si le CLI est absent.
+- Usage Claude n'écrit dans la config de Claude Code (`settings.json`, statusline) que sur un clic « Activer », et le script ajouté ne fait qu'écrire un fichier local.
 - Ni serveur, ni télémétrie, ni analytics.
 
 ---
@@ -188,7 +194,7 @@ The menu bar item shows today's cost. Click: summary popover (key figures, runni
 
 **How it counts**: incremental scan of `~/.claude/projects/**/*.jsonl` at launch and every 5 min (only new bytes are read), aggregated per hour × session × model in SQLite. Cost is the API-equivalent at Anthropic rates (long Haiku tier, cache writes 5 min ×1.25 / 1 h ×2, fast mode ×2), deduplicated on `message.id + requestId` like [ccusage](https://github.com/ryoppippi/ccusage); daily totals match it within 0.15%. A model without a known price is flagged, never counted as $0. Aggregates survive Claude Code's transcript cleanup.
 
-**5 h / 7 d quota**: shown when `~/.claude/state/rate-limits.json` exists (write it from your Claude Code status line).
+**5 h / 7 d quota** (optional): Claude Code only passes the quota to its status line. The assistant's “Turn On” button hooks a small script into it (`usage-claude-statusline.sh`, sh and `plutil` only) that writes `~/.claude/state/rate-limits.json` and then relays your current status line, which stays displayed. `settings.json` is backed up first (`settings.json.usage-claude.bak`) and “Remove” restores the original status line exactly. If your status line already writes that file, Usage Claude reads it and touches nothing.
 
 **Exclude projects** from the analysis (substrings of the project folder):
 
@@ -226,6 +232,8 @@ Widgets: right-click the desktop → Edit Widgets → Brief / Usage Claude.
 
 Open at login, the global shortcut (first free preset) and history import are set without asking. Direct paste (Accessibility) stays optional. If Claude Code gets signed out later, the panel offers “Fix…”.
 
+**First launch of Usage Claude**: nothing to install or connect, so the assistant is short (right-click the icon → Setup Assistant… to reopen it). It copies the app to Applications if needed, tells you whether Claude Code history exists, guides you through placing the widget (detected as soon as it's placed) and offers the 5 h / 7 d quota as an option. Open at login is registered once the app runs outside the disk image.
+
 Tests (business logic: parsers, system prompt, store, import, pricing, incremental scan, report):
 
 ```sh
@@ -248,6 +256,9 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [days] [--human]    # scan, then cost and tokens per day (comparable to ccusage)
 "$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y
 "$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
+"$U" --setup check               # state: location=… transcripts=… quota=absent|existing|ours widgets=…
+"$U" --setup quota-on|quota-off|move   # writes to Claude Code's config: CLAUDE_CONFIG_DIR=<dir> to try it
+"$U" --demo-setup move|start|empty|done --at x,y
 ```
 
 **Demo data**: `bun scripts/demo-data.ts <dir>` generates 180 days of fake transcripts. `CLAUDE_CONFIG_DIR`, `USAGE_DATA_DIR` and `BRIEF_DATA_DIR` point the apps at that folder without touching your real data. For the assistant, `BRIEF_HOME` replaces the home folder (Claude Code probe and install) and `BRIEF_APPLICATIONS_DIR` the copy destination. The GIF is rebuilt from [`demo/`](demo/) (Remotion).
@@ -257,6 +268,7 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 - Everything stays on your Mac: `brief.sqlite` and `usage.sqlite` (SQLite WAL) in `~/Library/Group Containers/<App Group>/`.
 - Usage Claude only reads transcripts. The only thing leaving the machine is Brief's call to the `claude` CLI: no tools, no MCP, no settings, no session persistence, run from an empty folder so no project `CLAUDE.md` is loaded.
 - The assistant downloads Claude Code's official installer from `claude.ai` only when the CLI is missing.
+- Usage Claude writes to Claude Code's config (`settings.json`, status line) only on a “Turn On” click, and the script it adds only writes a local file.
 - No server, no telemetry, no analytics.
 
 ---

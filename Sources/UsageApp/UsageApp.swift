@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var widgetDemo: WidgetDemoWindow?
     private var analysis: AnalysisWindowController?
+    private let setup = UsageSetupModel()
+    private var setupWindow: SetupWindow!
 
     static func main() {
         let app = NSApplication.shared
@@ -26,6 +28,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         EditMenu.install()
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--usage") { runDaily(args: args, index: i) }
+        if let i = args.firstIndex(of: "--setup"), i + 1 < args.count {
+            Task { await runSetupCommand(args[i + 1]) }
+            return
+        }
+        setupWindow = SetupWindow(title: String(localized: "Configurer Usage Claude")) { [setup] in UsageSetupView(model: setup) }
+        setupWindow.onShow = { [setup] in setup.appear() }
+        setupWindow.onClose = { [setup] in setup.disappear() }
+        setup.onFinish = { [weak self] in self?.setupWindow.close() }
+        setup.onQuotaChanged = { [weak self] in
+            guard let self else { return }
+            Task { await self.model.scan() }
+        }
+        if let demo = UsageSetupDemo.fromArguments() {
+            demo.apply(to: setup)
+            setupWindow.show(at: demo.origin, demo: true)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                guard let window = self.setupWindow.window else { fatalError("--demo-setup : fenêtre non créée") }
+                let f = window.frame
+                let h = NSScreen.screens[0].frame.height
+                print("USAGE_WINDOW_ID=\(window.windowNumber)")
+                print("USAGE_RECT=\(Int(f.minX)),\(Int(h - f.maxY)),\(Int(f.width)),\(Int(f.height))")
+                fflush(stdout)
+            }
+            return
+        }
         if let i = args.firstIndex(of: "--demo-widget") {
             // Rend une taille du widget dans une fenêtre de verre, pour les captures.
             func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
@@ -96,10 +124,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(for: .seconds(300))
             }
         }
-        if !UserDefaults.standard.bool(forKey: "didFirstLaunch") {
-            UserDefaults.standard.set(true, forKey: "didFirstLaunch")
+        launchSetup()
+    }
+
+    /// Premier lancement : assistant. Installé avant lui : rien à montrer, sauf une app à sortir de l'image disque.
+    private func launchSetup() {
+        let defaults = UserDefaults.standard
+        let needsMove = AppLocation.check(Bundle.main.bundleURL) == .needsMove
+        if !defaults.bool(forKey: "didFirstLaunch") {
+            defaults.set(true, forKey: "didFirstLaunch")
+            defaults.set(false, forKey: "setup.completed")
+            defaults.set(true, forKey: "setup.pendingLoginItem")
+        } else if defaults.object(forKey: "setup.completed") == nil {
+            defaults.set(!needsMove, forKey: "setup.completed")
+        }
+        // Depuis une image disque, l'ouverture à la session pointerait vers un volume qui va disparaître :
+        // elle attend la copie dans Applications (la relance repasse ici).
+        if defaults.bool(forKey: "setup.pendingLoginItem"), !needsMove {
+            defaults.removeObject(forKey: "setup.pendingLoginItem")
             do { try LoginItem.set(true) } catch { model.flash(String(localized: "Ouverture à la connexion : \(error.localizedDescription)")) }
         }
+        if !defaults.bool(forKey: "setup.completed") || needsMove { setupWindow.show() }
     }
 
     // widget → usageclaude://open (popover) ; usageclaude://analyse (fenêtre)
@@ -125,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let login = item(String(localized: "Lancer à l'ouverture de session"), #selector(toggleLogin))
             login.state = LoginItem.isEnabled ? .on : .off
             menu.addItem(login)
+            menu.addItem(item(String(localized: "Assistant de configuration…"), #selector(openSetup)))
             menu.addItem(.separator())
             menu.addItem(item(String(localized: "Quitter Usage Claude"), #selector(quit), key: "q"))
             statusItem.menu = menu
@@ -162,6 +208,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func openSetup() { setupWindow.show() }
+
+    /// `--setup check|quota-on|quota-off|move` : l'assistant sans fenêtre. `quota-*` écrit dans la config de
+    /// Claude Code : à lancer avec `CLAUDE_CONFIG_DIR` pour ne pas toucher à la vraie.
+    private func runSetupCommand(_ action: String) async -> Never {
+        let paths = QuotaStatusline.Paths.current
+        do {
+            switch action {
+            case "check":
+                var line = "USAGE_SETUP location=\(AppLocation.check(Bundle.main.bundleURL) == .ok ? "ok" : "move")"
+                line += " transcripts=\(UsageSetupModel.hasTranscripts()) quota=\(try QuotaStatusline.feed(paths))"
+                do {
+                    line += " widgets=\(try await DesktopWidgets.count(kind: UsageSettings.widgetKind))"
+                } catch { line += " widgets=\"\(error.localizedDescription)\"" }
+                line += " hiddenOnDesktop=\(DesktopWidgets.hiddenOnDesktop)"
+                print(line)
+            case "quota-on":
+                try QuotaStatusline.install(paths)
+                print("USAGE_SETUP quota=\(try QuotaStatusline.feed(paths)) script=\(paths.script.path)")
+            case "quota-off":
+                try QuotaStatusline.remove(paths)
+                print("USAGE_SETUP quota=\(try QuotaStatusline.feed(paths))")
+            case "move":
+                print("USAGE_SETUP moved=\(try await AppMover.move(Bundle.main.bundleURL, to: SetupPaths.applications).path)")
+            default:
+                FileHandle.standardError.write(Data("Usage : --setup check|quota-on|quota-off|move\n".utf8))
+                exit(2)
+            }
+            fflush(stdout)
+            exit(0)
+        } catch {
+            FileHandle.standardError.write(Data("USAGE_SETUP_ERROR \(error.localizedDescription)\n".utf8))
+            exit(1)
+        }
+    }
 
     // MARK: CLI
 

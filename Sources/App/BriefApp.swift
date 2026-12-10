@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import WidgetKit
 
 @main
 @MainActor
@@ -44,7 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.setupWindow.close()
             self?.panel.show()
         }
-        setupWindow = SetupWindow(model: setup)
+        setupWindow = SetupWindow(title: String(localized: "Configurer Brief")) { [setup = setup!] in SetupView(model: setup) }
+        setupWindow.onShow = { [weak self] in self?.setup.appear() }
+        setupWindow.onClose = { [weak self] in self?.setup.disappear() }
         model.onSetup = { [weak self] in
             self?.panel.hide()
             self?.setupWindow.show()
@@ -186,10 +187,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 line += " location=\(AppLocation.check(Bundle.main.bundleURL) == .ok ? "ok" : "move")"
                 do {
-                    let widgets = try await WidgetCenter.shared.currentConfigurations()
-                    line += " widgets=\(widgets.filter { $0.kind == "BriefWidget" }.count)"
+                    line += " widgets=\(try await DesktopWidgets.count(kind: "BriefWidget"))"
                 } catch { line += " widgets=\"\(error.localizedDescription)\"" }
-                line += " hiddenOnDesktop=\(SetupModel.widgetsHiddenOnDesktop)"
+                line += " hiddenOnDesktop=\(DesktopWidgets.hiddenOnDesktop)"
                 emit(line)
             case "install":
                 try await ClaudeInstaller.install(home: SetupPaths.home) { stage in
