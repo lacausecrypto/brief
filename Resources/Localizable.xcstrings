@@ -2304,6 +2304,16 @@
         }
       }
     },
+    "Quota" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quota"
+          }
+        }
+      }
+    },
     "Quota %@" : {
       "localizations" : {
         "en" : {
@@ -2760,6 +2770,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cache rate"
+          }
+        }
+      }
+    },
+    "temps écoulé de la fenêtre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "time elapsed in window"
           }
         }
       }

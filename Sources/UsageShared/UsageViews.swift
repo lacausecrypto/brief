@@ -755,25 +755,99 @@ struct Sparkline: View {
     }
 }
 
-struct QuotaBar: View {
-    let quota: UsageQuota
-    let now: Date
+extension UsageQuota.Gauge {
+    var label: String { span == .fiveHour ? String(localized: "5 h") : String(localized: "7 j") }
 
-    var body: some View {
-        HStack(spacing: 10) {
-            if let w = quota.fiveHour, (w.resetsAt ?? .distantFuture) > now { gauge(String(localized: "5 h"), w) }
-            if let w = quota.sevenDay, (w.resetsAt ?? .distantFuture) > now { gauge(String(localized: "7 j"), w) }
+    var color: Color {
+        switch level {
+        case .normal: Theme.accent
+        case .warning: UsagePalette.warning
+        case .critical: UsagePalette.critical
         }
     }
 
-    private func gauge(_ label: String, _ w: UsageQuota.Window) -> some View {
-        HStack(spacing: 4) {
-            Text("Quota \(label)").foregroundStyle(.secondary)
-            Gauge(value: min(w.usedPercentage, 100), in: 0...100) {}.gaugeStyle(.accessoryLinearCapacity).tint(Theme.accent).frame(width: 46)
-            Text(verbatim: Fmt.percent(w.usedPercentage / 100)).monospacedDigit()
-            if let r = w.resetsAt { Text("↻ \(r, format: .dateTime.hour().minute())").foregroundStyle(.tertiary) }
+    /// Heure du prochain reset ; la fenêtre de 7 j donne le jour, et l'heure si `short` est faux.
+    func reset(short: Bool) -> String? {
+        guard let r = resetsAt else { return nil }
+        let when = switch span {
+        case .fiveHour: r.formatted(.dateTime.hour().minute())
+        case .sevenDay: short ? r.formatted(.dateTime.weekday(.abbreviated)) : r.formatted(.dateTime.weekday(.abbreviated).hour().minute())
         }
-        .font(.system(size: 9.5))
+        return String(localized: "↻ \(when)")
+    }
+}
+
+/// Part consommée, et un trait au temps écoulé de la fenêtre : la barre qui dépasse le trait
+/// consomme plus vite que le temps ne passe.
+struct QuotaLinear: View {
+    let gauge: UsageQuota.Gauge
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.primary.opacity(0.16)).frame(height: 4)
+                Capsule().fill(gauge.color).frame(width: max(g.size.width * gauge.used, 4), height: 4)
+                if let e = gauge.elapsed {
+                    Rectangle().fill(.primary.opacity(0.75)).frame(width: 1.5, height: 9)
+                        .offset(x: g.size.width * e - 0.75)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 9)
+    }
+}
+
+struct QuotaRow: View {
+    enum Reset { case none, short, full }
+
+    let gauge: UsageQuota.Gauge
+    var prefixed = false
+    var reset = Reset.full
+    var size: CGFloat = 9.5
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(verbatim: prefixed ? String(localized: "Quota \(gauge.label)") : gauge.label).foregroundStyle(.secondary).fixedSize()
+            QuotaLinear(gauge: gauge)
+            // Le pourcentage prend la couleur d'alerte : le niveau ne repose pas sur la barre seule.
+            Text(verbatim: Fmt.percent(gauge.used)).fontWeight(.semibold).monospacedDigit().fixedSize()
+                .foregroundStyle(gauge.level == .normal ? AnyShapeStyle(.primary) : AnyShapeStyle(gauge.color))
+            if reset != .none, let r = gauge.reset(short: reset == .short) {
+                Text(verbatim: r).foregroundStyle(.tertiary).fixedSize()
+            }
+        }
+        .font(.system(size: size))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Quota 5 h / 7 j : `line` tient sur une ligne sans reset (moyen), `stacked` une ligne par fenêtre
+/// (grand), `full` une ligne avec reset et légende du trait (très grand).
+struct QuotaStrip: View {
+    enum Style { case line, stacked, full }
+
+    let gauges: [UsageQuota.Gauge]
+    var style = Style.line
+
+    var body: some View {
+        switch style {
+        case .line:
+            HStack(spacing: 14) { ForEach(gauges) { QuotaRow(gauge: $0, prefixed: true, reset: .none) } }
+        case .stacked:
+            VStack(spacing: 2) { ForEach(gauges) { QuotaRow(gauge: $0, prefixed: true) } }
+        case .full:
+            HStack(spacing: 14) {
+                Text("Quota").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase).fixedSize()
+                ForEach(gauges) { QuotaRow(gauge: $0) }
+                HStack(spacing: 3) {
+                    Rectangle().fill(.primary.opacity(0.75)).frame(width: 1.5, height: 8)
+                    Text("temps écoulé de la fenêtre")
+                }
+                .font(.system(size: 9)).foregroundStyle(.tertiary).fixedSize()
+                .accessibilityHidden(true)
+            }
+        }
     }
 }
 
@@ -806,11 +880,17 @@ struct UsageSmallView: View {
                 TodayRing(today: report.todayCost, average: report.dailyAverage).frame(width: 42, height: 42)
             }
             Spacer(minLength: 2)
-            Sparkline(values: report.lastDay).frame(height: 40)
-            HStack {
-                Text("24 h").font(.system(size: 8.5)).foregroundStyle(.tertiary)
-                Spacer()
-                Text("ctx \(Fmt.tokens(report.avgContext))").font(.system(size: 8.5)).foregroundStyle(.secondary).monospacedDigit()
+            let gauges = report.quota?.gauges(now: report.now) ?? []
+            if gauges.isEmpty {
+                Sparkline(values: report.lastDay).frame(height: 40)
+                HStack {
+                    Text("24 h").font(.system(size: 8.5)).foregroundStyle(.tertiary)
+                    Spacer()
+                    Text("ctx \(Fmt.tokens(report.avgContext))").font(.system(size: 8.5)).foregroundStyle(.secondary).monospacedDigit()
+                }
+            } else {
+                Sparkline(values: report.lastDay).frame(height: 26)
+                VStack(spacing: 3) { ForEach(gauges) { QuotaRow(gauge: $0, reset: .short, size: 9) } }
             }
         }
     }
@@ -821,13 +901,15 @@ struct UsageMediumView: View {
     var showControls = true
 
     var body: some View {
+        let gauges = report.quota?.gauges(now: report.now) ?? []
         VStack(alignment: .leading, spacing: 6) {
             UsageHeader(report: report, showControls: showControls)
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
                     KPI(label: "Coût \(report.period.label)", value: Fmt.money(report.cost), detail: Fmt.delta(report.cost, report.previousCost))
                     KPI(label: "Contexte / appel", value: Fmt.tokens(report.avgContext))
-                    KPI(label: "Cache lu", value: Fmt.percent(report.cacheShare))
+                    // Le quota prend la place du cache lu, qui reste dans les grands formats.
+                    if gauges.isEmpty { KPI(label: "Cache lu", value: Fmt.percent(report.cacheShare)) }
                 }
                 .frame(width: 92)
                 VStack(alignment: .leading, spacing: 4) {
@@ -836,6 +918,7 @@ struct UsageMediumView: View {
                 }
                 .usageModule()
             }
+            if !gauges.isEmpty { QuotaStrip(gauges: gauges, style: .line) }
         }
     }
 }
@@ -845,23 +928,27 @@ struct UsageLargeView: View {
     var showControls = true
 
     var body: some View {
+        let gauges = report.quota?.gauges(now: report.now) ?? []
+        // Les deux lignes de quota se paient sur la hauteur des graphes, pas sur les KPI.
+        let tight = !gauges.isEmpty
         VStack(alignment: .leading, spacing: 7) {
             UsageHeader(report: report, showControls: showControls)
+            if tight { QuotaStrip(gauges: gauges, style: .stacked) }
             KPIRow(report: report)
             VStack(alignment: .leading, spacing: 3) {
-                ModelAreaChart(report: report).frame(height: 74)
+                ModelAreaChart(report: report).frame(height: tight ? 54 : 74)
                 ModelLegend(report: report)
             }
             .usageModule()
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     ModuleTitle(text: "Quand", trailing: String(localized: "7 j"))
-                    HeatmapView(report: report).frame(height: 62)
+                    HeatmapView(report: report).frame(height: tight ? 58 : 62)
                 }
                 .usageModule()
                 VStack(alignment: .leading, spacing: 3) {
                     ModuleTitle(text: "Où")
-                    ProjectBars(report: report, limit: 3).frame(height: 62)
+                    ProjectBars(report: report, limit: 3).frame(height: tight ? 58 : 62)
                 }
                 .usageModule()
             }
@@ -870,7 +957,6 @@ struct UsageLargeView: View {
                 ContextLineChart(report: report).frame(height: 34)
             }
             .usageModule()
-            if let q = report.quota { QuotaBar(quota: q, now: report.now) }
             UsageNotice(report: report)
         }
     }
@@ -881,8 +967,10 @@ struct UsageXLView: View {
     var showControls = true
 
     var body: some View {
+        let gauges = report.quota?.gauges(now: report.now) ?? []
         VStack(alignment: .leading, spacing: 8) {
             UsageHeader(report: report, showControls: showControls)
+            if !gauges.isEmpty { QuotaStrip(gauges: gauges, style: .full) }
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
                     KPIRow(report: report)
@@ -919,7 +1007,6 @@ struct UsageXLView: View {
                     .frame(height: 96)
                 }
             }
-            if let q = report.quota { QuotaBar(quota: q, now: report.now) }
             UsageNotice(report: report)
         }
     }

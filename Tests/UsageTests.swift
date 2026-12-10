@@ -254,3 +254,45 @@ final class UsageScannerTests: XCTestCase {
         XCTAssertNil(UsageScanner.readQuota(root.appending(path: "absent.json")))
     }
 }
+
+final class UsageQuotaGaugeTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_796_900_000)
+
+    func testElapsedIsTheShareOfTheWindowAlreadyGone() throws {
+        let q = UsageQuota(capturedAt: now,
+                           fiveHour: .init(usedPercentage: 38, resetsAt: now.addingTimeInterval(2 * 3600)),
+                           sevenDay: .init(usedPercentage: 61, resetsAt: now.addingTimeInterval(3 * 86_400)))
+        let g = q.gauges(now: now)
+        XCTAssertEqual(g.map(\.span), [.fiveHour, .sevenDay])
+        XCTAssertEqual(g[0].used, 0.38, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(g[0].elapsed), 0.6, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(g[1].elapsed), 4.0 / 7, accuracy: 1e-9)
+    }
+
+    func testExpiredOrMissingWindowsAreDropped() {
+        let q = UsageQuota(capturedAt: now,
+                           fiveHour: .init(usedPercentage: 90, resetsAt: now.addingTimeInterval(-60)),
+                           sevenDay: nil)
+        XCTAssertEqual(q.gauges(now: now), [])
+    }
+
+    func testNoResetMeansNoElapsedMarkAndValuesAreClamped() throws {
+        let q = UsageQuota(capturedAt: now,
+                           fiveHour: .init(usedPercentage: 130, resetsAt: nil),
+                           sevenDay: .init(usedPercentage: 10, resetsAt: now.addingTimeInterval(8 * 86_400)))
+        let g = q.gauges(now: now)
+        XCTAssertEqual(g[0].used, 1)
+        XCTAssertNil(g[0].elapsed)
+        XCTAssertEqual(g[1].elapsed, 0, "reset plus loin que la fenêtre : rien d'écoulé, pas de valeur négative")
+    }
+
+    func testLevels() {
+        func level(_ pct: Double) -> UsageQuota.Gauge.Level? {
+            UsageQuota(capturedAt: now, fiveHour: .init(usedPercentage: pct, resetsAt: nil), sevenDay: nil).gauges(now: now).first?.level
+        }
+        XCTAssertEqual(level(74.9), .normal)
+        XCTAssertEqual(level(75), .warning)
+        XCTAssertEqual(level(89.9), .warning)
+        XCTAssertEqual(level(90), .critical)
+    }
+}

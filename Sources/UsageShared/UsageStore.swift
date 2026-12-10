@@ -188,6 +188,36 @@ struct UsageQuota: Codable, Sendable, Equatable {
     let capturedAt: Date
     let fiveHour: Window?
     let sevenDay: Window?
+
+    /// Une fenêtre prête à afficher : part consommée, part du temps écoulée, niveau d'alerte.
+    struct Gauge: Identifiable, Equatable, Sendable {
+        enum Span: Sendable {
+            case fiveHour, sevenDay
+            var duration: TimeInterval { self == .fiveHour ? 5 * 3600 : 7 * 86_400 }
+        }
+        enum Level: Sendable { case normal, warning, critical }
+
+        let span: Span
+        /// 0…1 (le pourcentage brut est plafonné à 100).
+        let used: Double
+        /// 0…1, depuis le début de la fenêtre ; `nil` sans heure de reset.
+        let elapsed: Double?
+        let resetsAt: Date?
+        var id: Span { span }
+
+        var level: Level { used >= 0.9 ? .critical : used >= 0.75 ? .warning : .normal }
+    }
+
+    /// Fenêtres encore en cours : une fenêtre dont l'heure de reset est passée a été remise à zéro
+    /// côté Claude, son pourcentage ne veut plus rien dire.
+    func gauges(now: Date) -> [Gauge] {
+        [(Gauge.Span.fiveHour, fiveHour), (.sevenDay, sevenDay)].compactMap { span, w in
+            guard let w else { return nil }
+            if let r = w.resetsAt, r <= now { return nil }
+            let elapsed = w.resetsAt.map { min(max(1 - $0.timeIntervalSince(now) / span.duration, 0), 1) }
+            return Gauge(span: span, used: min(max(w.usedPercentage, 0), 100) / 100, elapsed: elapsed, resetsAt: w.resetsAt)
+        }
+    }
 }
 
 struct UsageReport: Sendable {
