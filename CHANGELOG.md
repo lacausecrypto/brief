@@ -1,0 +1,56 @@
+# Changelog
+
+## Publication · 2026-12-10
+
+- **Signature hors du dépôt** : Team ID et préfixe de bundle dans `Config/Local.xcconfig` (ignoré par git, modèle `Local.xcconfig.example`) ; les App Groups sont dérivés au build et lus dans l'Info.plist.
+- **Projets exclus configurables** : `usage.excludedProjects` dans les réglages de l'App Group remplace la liste codée en dur.
+- **Données de démo** : `scripts/demo-data.ts` génère 180 jours de transcripts fictifs ; `CLAUDE_CONFIG_DIR`, `USAGE_DATA_DIR` et `BRIEF_DATA_DIR` redirigent les apps vers un dossier.
+- **GIF de démo** (`docs/demo.gif`, projet Remotion dans `demo/`) et README bilingue FR/EN.
+
+## Usage Claude 0.1.0 · 2026-12-10
+
+Première version, app distincte de Brief (bundle, App Group, base et widget propres).
+
+- **App de barre des menus** : coût du jour à côté de l'icône ; clic = popover résumé, clic droit = Analyse complète, rafraîchir, ouverture de session, quitter. Scan au lancement puis toutes les 5 min.
+- **Widget « Usage Claude »** en quatre tailles :
+  - **petit** : coût du jour, anneau comparé à la moyenne des 7 derniers jours, courbe des 24 h ;
+  - **moyen** : chiffres clés et coût par modèle ;
+  - **grand** : en plus, la heatmap, le top des projets et le contexte relu par appel avec les seuils 220k / 250k ;
+  - **très grand** : en plus, un flux projet → modèle → type de token, et le cumul avec sa projection.
+- **Graphes en cartes** : chaque module sur un fond ghost au radius 12.
+- **Boutons dans le widget** : période (24 h / 7 j / 30 j / 90 j / 180 j) et Tout / Humain. Au-delà de 7 j, 30 tranches de 1, 3 ou 6 jours coupées à minuit local, changement d'heure compris.
+- **Popover résumé (`usageclaude://open`)** : chiffres clés, cumul, coût par modèle, où et quand, avec survol ; bouton « Analyse complète ».
+- **Fenêtre Analyse (`usageclaude://analyse`)** : verre redimensionnable, 4 onglets (`⌘1` à `⌘4`), ouverte en moins de 100 ms sur 180 j.
+  - 8 nouveaux graphes : cumul et projection, mix des modèles, calendrier de 26 semaines, nuage des sessions, coût par appel (médiane et 90ᵉ centile), coût par type de token, économie nette du cache, thread principal vs subagents ; plus le taux de cache.
+  - Survol sur chaque graphe : infobulle avec un chiffre absent au repos, élément mis en évidence, ligne synchronisée entre graphes temporels.
+  - Filtre croisé par projet, modèle ou jour : tous les graphes et KPI suivent, pastilles en en-tête, `Échap` pour effacer.
+  - Un clic sur une session copie `claude --resume <id>`.
+- **Agrégateur natif** :
+  - scan incrémental des transcripts ;
+  - dédoublonnage `message.id + requestId` ;
+  - tarifs Anthropic (palier Haiku long, TTL du cache, mode fast) ;
+  - totaux égaux à ccusage à 0,15 % près, sans Node ni télémétrie ;
+  - modèle sans tarif signalé dans le widget ;
+  - historique conservé au-delà de la purge des transcripts.
+- **Périmètre** : pas de variation affichée quand l'historique ne couvre pas la période précédente.
+- **Quota 5 h / 7 j** affiché quand la statusline l'a écrit.
+- **Mode CLI** `--usage [jours] [--human]` (avec le temps du rapport 180 j), `--demo-widget` et `--demo-analysis` pour les captures.
+- **Règles de scan v3** : colonne `ctx_over` (appels au-delà de 220k de contexte). Le passage en v3 rescanne une fois tous les transcripts (environ 10 s).
+
+## Brief 0.2.0 · 2026-12-10
+
+- **Widget Brief** : le message vide ne cite plus un raccourci figé.
+- **Import** : les balises `<pasted_content>` sont retirées des prompts importés.
+
+## Brief 0.1.0 · 2026-12-10
+
+Première version.
+
+- Panneau Liquid Glass non activant, ouvert par `⌃⌥Espace` (4 raccourcis au choix), au-dessus de n'importe quelle app.
+- Optimisation en streaming via le CLI `claude` : Sonnet (`⌘↩`) ou Haiku (`⌥⌘↩`). Sortie en trois blocs : prompt, critères d'acceptation, questions à trancher. Le prompt système reprend ton vocabulaire et tes favoris comme exemples. Watchdog de 60 s, erreurs affichées.
+- `↩` copie, `⌥↩` colle dans l'app précédente (Accessibilité ; sans permission, copie + toast explicatif).
+- Bibliothèque SQLite locale : FTS5, favoris, tags `#mot`, filtres, dates relatives.
+- Import idempotent des prompts humains depuis les transcripts Claude Code, tagués par projet.
+- Widget de bureau (petit, moyen, grand) : favoris ou récents, clic = copie via `brief://copy?id=`.
+- Disposition unique « barre » (Spotlight) : une plaque de verre de 620 px qui se déplie vers le bas.
+- Ouverture à la connexion (`SMAppService`), icône d'app, modes CLI `--import`, `--optimize`, `--demo`.

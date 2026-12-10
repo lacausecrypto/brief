@@ -1,0 +1,8 @@
+build/
+DerivedData/
+*.xcodeproj/
+.claude/HANDOFF.md
+.claude/BLOCKERS.md
+xcuserdata/
+.DS_Store
+Config/Local.xcconfig

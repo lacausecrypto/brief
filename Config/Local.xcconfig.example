@@ -1,0 +1,5 @@
+// Copiez ce fichier en Config/Local.xcconfig. / Copy this file to Config/Local.xcconfig.
+// Team ID : Xcode → Settings → Accounts, ou developer.apple.com → Membership.
+DEVELOPMENT_TEAM = ABCDE12345
+// Préfixe à vous : les App IDs sont enregistrés par équipe. / Must be unique to your team.
+BUNDLE_ID_PREFIX = com.yourname

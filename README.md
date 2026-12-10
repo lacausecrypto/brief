@@ -1,0 +1,249 @@
+<p align="center"><img src="docs/icon.png" width="96" alt="Brief"></p>
+
+<h1 align="center">Brief · Usage Claude</h1>
+
+<p align="center">
+  <strong>macOS only</strong> · macOS 27+ · SwiftUI · Liquid Glass · local-first<br>
+  <a href="#français">Français</a> · <a href="#english">English</a>
+</p>
+
+<p align="center"><img src="docs/demo.gif" width="960" alt="Démo de Brief et Usage Claude / Brief and Usage Claude demo"></p>
+
+> [!IMPORTANT]
+> **Disponible uniquement sur macOS (27 ou plus récent).** Aucune version Windows, Linux ou web n'est prévue.
+> **Available on macOS only (27 or later).** No Windows, Linux or web version is planned.
+
+---
+
+## Français
+
+Deux apps de barre des menus indépendantes, chacune avec son widget de bureau, pour qui travaille avec [Claude Code](https://claude.com/claude-code) :
+
+- **Brief** : tu tapes une idée brute, Brief la réécrit en demande prête à coller (prompt, critères d'acceptation, questions à trancher) et garde tous tes prompts dans une bibliothèque locale.
+- **Usage Claude** : où partent tes tokens Claude Code, en équivalent API, avec une fenêtre d'analyse et un widget.
+
+Elles ne partagent ni processus, ni App Group, ni base : chacune s'installe, se lance et se quitte seule. L'interface est en français.
+
+### Brief
+
+| Touche | Action |
+|---|---|
+| `⌃⌥Espace` | Ouvre/ferme le panneau (modifiable : menu Brief → Raccourci) |
+| `⌘↩` | Optimise avec Sonnet, en streaming |
+| `⌥⌘↩` | Optimise avec Haiku (rapide) |
+| `↩` | Copie le résultat et ferme |
+| `⌥↩` | Colle dans l'app précédente (demande la permission Accessibilité) |
+| `⌘D` | Favori |
+| `⌘L` | Bibliothèque |
+| `⌘N` | Nouvelle idée |
+| `Échap` | Annule la génération, sinon quitte la bibliothèque, sinon ferme |
+
+- **Optimisation** via le CLI `claude` déjà connecté sur ta machine : aucune clé API à fournir. Le prompt système, volontairement opinionated (style direct, vocabulaire opérationnel), est dans [`Sources/Core/Optimizer.swift`](Sources/Core/Optimizer.swift) ; tes favoris lui servent d'exemples.
+- **Bibliothèque** : recherche plein texte (FTS5), filtres Tout · Favoris · Brief · Importés, tags `#mot` extraits du texte.
+- **Widget** (petit, moyen, grand) : favoris, sinon récents. Un clic copie le prompt.
+- **Import** : au premier lancement, Brief importe les prompts tapés à la main depuis `~/.claude/projects/**/*.jsonl` (sessions automatisées exclues, import idempotent).
+
+### Usage Claude
+
+L'icône de la barre des menus affiche le coût du jour. Clic : popover résumé (chiffres clés, cumul, coût par modèle, où, quand). Clic droit : Analyse complète, rafraîchir, ouverture de session, quitter.
+
+**Fenêtre Analyse** (`usageclaude://analyse`), quatre onglets `⌘1` à `⌘4` :
+
+| Onglet | Graphes |
+|---|---|
+| Vue d'ensemble | cumul et projection, mix des modèles, coût par modèle, calendrier de 26 semaines, heatmap heure × jour, contexte par appel |
+| Sessions | nuage appels × coût, coût par appel (médiane et 90ᵉ centile), sessions les plus chères |
+| Cache et tokens | coût par type de token, économie nette du cache, taux de cache |
+| Projets | coût par projet et modèle, thread principal vs subagents, flux projet → modèle → type de token |
+
+- **Survol** : chaque graphe a une infobulle, et une ligne verticale suit le même instant dans les autres graphes temporels.
+- **Filtre croisé** : un clic sur un projet, un modèle ou un jour filtre tous les graphes ; `Échap` efface.
+- **Clic sur une session** : `claude --resume <id>` copié.
+- **Widget** (petit à très grand) : périodes 24 h / 7 j / 30 j / 90 j / 180 j, Tout / Humain.
+
+**Calcul** : scan incrémental de `~/.claude/projects/**/*.jsonl` au lancement puis toutes les 5 min (seuls les octets nouveaux sont relus), agrégé par heure × session × modèle dans SQLite. Coût en équivalent API aux tarifs Anthropic (palier Haiku long, écriture de cache 5 min ×1,25 / 1 h ×2, mode fast ×2), dédoublonnage `message.id + requestId` comme [ccusage](https://github.com/ryoppippi/ccusage), avec qui les totaux journaliers concordent à 0,15 % près. Un modèle sans tarif est signalé, jamais compté à 0 $. Les agrégats restent quand Claude Code purge ses transcripts.
+
+**Quota 5 h / 7 j** : affiché si `~/.claude/state/rate-limits.json` existe (à écrire depuis ta statusline Claude Code).
+
+**Exclure des projets** de l'analyse (sous-chaînes du dossier de projet) :
+
+```sh
+G="<TEAM_ID>.<BUNDLE_ID_PREFIX>.usageclaude"
+defaults write "$HOME/Library/Group Containers/$G/Library/Preferences/$G" usage.excludedProjects -array mon-projet
+```
+
+### Installation
+
+Pas de binaire signé distribué : on compile depuis les sources.
+
+Prérequis : macOS 27+, Xcode 27 avec un compte Apple Development connecté, [`xcodegen`](https://github.com/yonaskolb/XcodeGen), le CLI [`claude`](https://claude.com/claude-code) connecté (pour Brief).
+
+```sh
+cp Config/Local.xcconfig.example Config/Local.xcconfig   # renseigne ton Team ID et ton préfixe de bundle
+xcodegen generate
+for s in Brief UsageClaude; do
+  xcodebuild build -project Brief.xcodeproj -scheme $s -configuration Release \
+    -destination 'platform=macOS' -derivedDataPath build/dd -allowProvisioningUpdates
+done
+cp -R build/dd/Build/Products/Release/{Brief,"Usage Claude"}.app /Applications/
+open /Applications/Brief.app "/Applications/Usage Claude.app"
+```
+
+Widgets : clic droit sur le bureau → Modifier les widgets → Brief / Usage Claude.
+
+Tests (logique métier : parseurs, prompt système, store, import, tarifs, scan incrémental, rapport) :
+
+```sh
+xcodebuild test -project Brief.xcodeproj -scheme Brief -destination 'platform=macOS' \
+  -derivedDataPath build/dd -allowProvisioningUpdates
+```
+
+### Modes CLI
+
+```sh
+B=/Applications/Brief.app/Contents/MacOS/Brief
+$B --import                    # importe les transcripts : found=… added=…
+$B --optimize "idée" [--fast]  # résultat sur stdout, timings sur stderr
+$B --demo idle|thinking|result|library --at x,y
+
+U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
+"$U" --usage [jours] [--human]   # scan, puis coût et tokens par jour (comparable à ccusage)
+"$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y
+"$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
+```
+
+**Données de démo** : `bun scripts/demo-data.ts <dossier>` génère 180 jours de transcripts fictifs. Les variables `CLAUDE_CONFIG_DIR`, `USAGE_DATA_DIR` et `BRIEF_DATA_DIR` redirigent les apps vers ce dossier, sans toucher à tes vraies données. Le GIF se refait avec [`demo/`](demo/) (Remotion).
+
+### Confidentialité
+
+- Tout reste local : `brief.sqlite` et `usage.sqlite` (SQLite WAL) dans `~/Library/Group Containers/<App Group>/`.
+- Usage Claude ne fait que lire les transcripts. Seul l'appel de Brief au CLI `claude` sort de la machine : sans outils, sans MCP, sans réglages ni persistance de session, depuis un dossier vide pour ne charger aucun `CLAUDE.md` de projet.
+- Ni serveur, ni télémétrie, ni analytics.
+
+---
+
+## English
+
+Two independent macOS menu bar apps, each with its own desktop widget, for people who work with [Claude Code](https://claude.com/claude-code):
+
+- **Brief**: type a raw idea, Brief rewrites it into a ready-to-paste request (prompt, acceptance criteria, open questions) and keeps every prompt in a local library.
+- **Usage Claude**: where your Claude Code tokens go, priced at API rates, with an analysis window and a widget.
+
+They share no process, App Group or database: each one installs, launches and quits on its own. **The UI is in French.**
+
+### Brief
+
+| Key | Action |
+|---|---|
+| `⌃⌥Space` | Toggle the panel (configurable: Brief menu → Raccourci) |
+| `⌘↩` | Optimize with Sonnet, streamed |
+| `⌥⌘↩` | Optimize with Haiku (fast) |
+| `↩` | Copy the result and close |
+| `⌥↩` | Paste into the previous app (asks for Accessibility permission) |
+| `⌘D` | Favorite |
+| `⌘L` | Library |
+| `⌘N` | New idea |
+| `Esc` | Cancel generation, else leave the library, else close |
+
+- **Optimization** runs through the `claude` CLI already signed in on your Mac: no API key to provide. The system prompt is deliberately opinionated (direct style, operational vocabulary, French by default) and lives in [`Sources/Core/Optimizer.swift`](Sources/Core/Optimizer.swift); your favorites are used as examples.
+- **Library**: full-text search (FTS5), All · Favorites · Brief · Imported filters, `#word` tags pulled from the text.
+- **Widget** (small, medium, large): favorites, else recent prompts. One click copies a prompt.
+- **Import**: on first launch, Brief imports the prompts you typed by hand from `~/.claude/projects/**/*.jsonl` (automated sessions skipped, idempotent).
+
+### Usage Claude
+
+The menu bar item shows today's cost. Click: summary popover (key figures, running total, cost per model, where, when). Right-click: full analysis, refresh, launch at login, quit.
+
+**Analysis window** (`usageclaude://analyse`), four tabs `⌘1` to `⌘4`:
+
+| Tab | Charts |
+|---|---|
+| Overview | running total and projection, model mix, cost per model, 26-week calendar, hour × weekday heatmap, context per call |
+| Sessions | calls × cost scatter, cost per call (median and p90), most expensive sessions |
+| Cache & tokens | cost per token type, net cache savings, cache hit rate |
+| Projects | cost per project and model, main thread vs subagents, project → model → token type flow |
+
+- **Hover**: every chart has a tooltip, and a vertical rule follows the same instant across time charts.
+- **Cross-filter**: click a project, model or day to filter every chart; `Esc` clears.
+- **Click a session**: copies `claude --resume <id>`.
+- **Widget** (small to extra large): 24 h / 7 d / 30 d / 90 d / 180 d periods, All / Human.
+
+**How it counts**: incremental scan of `~/.claude/projects/**/*.jsonl` at launch and every 5 min (only new bytes are read), aggregated per hour × session × model in SQLite. Cost is the API-equivalent at Anthropic rates (long Haiku tier, cache writes 5 min ×1.25 / 1 h ×2, fast mode ×2), deduplicated on `message.id + requestId` like [ccusage](https://github.com/ryoppippi/ccusage); daily totals match it within 0.15%. A model without a known price is flagged, never counted as $0. Aggregates survive Claude Code's transcript cleanup.
+
+**5 h / 7 d quota**: shown when `~/.claude/state/rate-limits.json` exists (write it from your Claude Code status line).
+
+**Exclude projects** from the analysis (substrings of the project folder):
+
+```sh
+G="<TEAM_ID>.<BUNDLE_ID_PREFIX>.usageclaude"
+defaults write "$HOME/Library/Group Containers/$G/Library/Preferences/$G" usage.excludedProjects -array my-project
+```
+
+### Install
+
+No signed binary is distributed: build from source.
+
+Requirements: macOS 27+, Xcode 27 signed in with an Apple Development account, [`xcodegen`](https://github.com/yonaskolb/XcodeGen), the [`claude`](https://claude.com/claude-code) CLI signed in (for Brief).
+
+```sh
+cp Config/Local.xcconfig.example Config/Local.xcconfig   # set your Team ID and bundle ID prefix
+xcodegen generate
+for s in Brief UsageClaude; do
+  xcodebuild build -project Brief.xcodeproj -scheme $s -configuration Release \
+    -destination 'platform=macOS' -derivedDataPath build/dd -allowProvisioningUpdates
+done
+cp -R build/dd/Build/Products/Release/{Brief,"Usage Claude"}.app /Applications/
+open /Applications/Brief.app "/Applications/Usage Claude.app"
+```
+
+Widgets: right-click the desktop → Edit Widgets → Brief / Usage Claude.
+
+Tests (business logic: parsers, system prompt, store, import, pricing, incremental scan, report):
+
+```sh
+xcodebuild test -project Brief.xcodeproj -scheme Brief -destination 'platform=macOS' \
+  -derivedDataPath build/dd -allowProvisioningUpdates
+```
+
+### CLI modes
+
+```sh
+B=/Applications/Brief.app/Contents/MacOS/Brief
+$B --import                    # import transcripts: found=… added=…
+$B --optimize "idea" [--fast]  # result on stdout, timings on stderr
+$B --demo idle|thinking|result|library --at x,y
+
+U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
+"$U" --usage [days] [--human]    # scan, then cost and tokens per day (comparable to ccusage)
+"$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y
+"$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
+```
+
+**Demo data**: `bun scripts/demo-data.ts <dir>` generates 180 days of fake transcripts. `CLAUDE_CONFIG_DIR`, `USAGE_DATA_DIR` and `BRIEF_DATA_DIR` point the apps at that folder without touching your real data. The GIF is rebuilt from [`demo/`](demo/) (Remotion).
+
+### Privacy
+
+- Everything stays on your Mac: `brief.sqlite` and `usage.sqlite` (SQLite WAL) in `~/Library/Group Containers/<App Group>/`.
+- Usage Claude only reads transcripts. The only thing leaving the machine is Brief's call to the `claude` CLI: no tools, no MCP, no settings, no session persistence, run from an empty folder so no project `CLAUDE.md` is loaded.
+- No server, no telemetry, no analytics.
+
+---
+
+## Structure
+
+```
+Config/               Base.xcconfig (committed) · Local.xcconfig (yours, git-ignored)
+Sources/Common/       SQLite, Theme, AppIdentity, TranscriptImporter          · both apps
+Sources/App/          Brief: AppDelegate, NSPanel, SwiftUI views, Carbon hotkey, AX paste
+Sources/Core/         Brief: Optimizer (claude CLI, stream-json, parser)
+Sources/Shared/       Brief: PromptStore (FTS5)                               · app + widget
+Sources/Widget/       Brief: WidgetKit extension
+Sources/UsageApp/     Usage Claude: AppDelegate, menu bar, popover, analysis window, demos
+Sources/UsageCore/    Usage Claude: UsageScanner (incremental scan)
+Sources/UsageShared/  Usage Claude: pricing, store, views and charts         · app + widget
+Sources/UsageWidget/  Usage Claude: WidgetKit extension
+scripts/              demo-data.ts (fake transcripts), make-icon.swift
+demo/                 Remotion project for docs/demo.gif
+```
+
+Changelog: [CHANGELOG.md](CHANGELOG.md).

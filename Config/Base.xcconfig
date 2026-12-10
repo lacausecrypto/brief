@@ -1,0 +1,9 @@
+// Signature et identifiants. Ne rien mettre de personnel ici :
+// copiez Config/Local.xcconfig.example en Config/Local.xcconfig (ignoré par git) et renseignez-le.
+DEVELOPMENT_TEAM =
+BUNDLE_ID_PREFIX = com.example
+
+#include? "Local.xcconfig"
+
+BRIEF_APP_GROUP = $(DEVELOPMENT_TEAM).$(BUNDLE_ID_PREFIX).brief
+USAGE_APP_GROUP = $(DEVELOPMENT_TEAM).$(BUNDLE_ID_PREFIX).usageclaude

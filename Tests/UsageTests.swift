@@ -1,0 +1,256 @@
+import XCTest
+
+final class UsagePricingTests: XCTestCase {
+    func testOpusStandardWithBothCacheTTLs() throws {
+        let call = UsagePricing.Call(input: 1_000_000, cacheWrite5m: 1_000_000, cacheWrite1h: 1_000_000, cacheRead: 1_000_000, output: 1_000_000)
+        let c = try XCTUnwrap(UsagePricing.cost(model: "claude-opus-5-5", call: call))
+        XCTAssertEqual(c.input, 4, accuracy: 1e-9)
+        XCTAssertEqual(c.cacheWrite, 4 * 1.25 + 4 * 2, accuracy: 1e-9)
+        XCTAssertEqual(c.cacheRead, 0.20, accuracy: 1e-9)
+        XCTAssertEqual(c.output, 20, accuracy: 1e-9)
+    }
+
+    func testHaikuLongContextTierAbove100K() throws {
+        let short = try XCTUnwrap(UsagePricing.cost(model: "claude-haiku-5-5", call: .init(input: 100_000, output: 1_000_000)))
+        XCTAssertEqual(short.output, 0.50, accuracy: 1e-9)
+        let long = try XCTUnwrap(UsagePricing.cost(model: "claude-haiku-5-5", call: .init(input: 100_001, output: 1_000_000)))
+        XCTAssertEqual(long.output, 2.50, accuracy: 1e-9)
+    }
+
+    func testFastModeDoublesAndUnknownModelIsNil() throws {
+        let fast = try XCTUnwrap(UsagePricing.cost(model: "claude-opus-5-5", call: .init(output: 1_000_000, fast: true)))
+        XCTAssertEqual(fast.output, 40, accuracy: 1e-9)
+        XCTAssertNil(UsagePricing.cost(model: "claude-inconnu-9", call: .init(output: 1)))
+    }
+
+    func testCleanStripsPastedContentTags() {
+        XCTAssertEqual(TranscriptImporter.clean("<pasted_content id=\"e248\">\nRefais le plan\n</pasted_content>"), "Refais le plan")
+    }
+
+    func testTimestampAndModelLabels() {
+        XCTAssertEqual(UsageScanner.parseTimestamp("2026-12-10T09:20:09.432Z")?.timeIntervalSince1970, 1_796_894_409)
+        XCTAssertNil(UsageScanner.parseTimestamp("pas une date"))
+        XCTAssertEqual(UsageStore.family("claude-opus-5-5"), "Opus")
+        XCTAssertEqual(UsageStore.family("claude-mythos-5-2"), "Fable")
+        XCTAssertEqual(UsageStore.family("gpt-x"), "Autres")
+    }
+}
+
+final class UsageScannerTests: XCTestCase {
+    var root: URL!
+    var store: UsageStore!
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory.appending(path: "usage-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root.appending(path: "-Users-me-atlas/s1/subagents"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appending(path: "-Users-me-scratchpad"), withIntermediateDirectories: true)
+        store = try UsageStore(path: root.appending(path: "usage.sqlite").path)
+    }
+
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: root) }
+
+    private func user(_ text: String, entry: String = "cli", cwd: String = "/Users/me/atlas") -> String {
+        #"{"type":"user","entrypoint":"\#(entry)","cwd":"\#(cwd)","timestamp":"2026-12-10T08:00:00.000Z","uuid":"u","message":{"role":"user","content":"\#(text)"}}"#
+    }
+
+    private func assistant(id: String, model: String = "claude-opus-5-5", ts: String = "2026-12-10T08:05:00.000Z",
+                           input: Int = 0, cacheRead: Int = 1_000_000, output: Int = 1_000_000) -> String {
+        #"{"type":"assistant","requestId":"r\#(id)","timestamp":"\#(ts)","message":{"id":"m\#(id)","model":"\#(model)","usage":{"input_tokens":\#(input),"cache_creation_input_tokens":0,"cache_read_input_tokens":\#(cacheRead),"output_tokens":\#(output),"speed":"standard"}}}"#
+    }
+
+    private func write(_ rel: String, _ lines: [String], append: Bool = false) throws {
+        let url = root.appending(path: rel)
+        let body = Data((lines.joined(separator: "\n") + "\n").utf8)
+        if append, let h = try? FileHandle(forWritingTo: url) {
+            try h.seekToEnd(); try h.write(contentsOf: body); try h.close()
+        } else {
+            try body.write(to: url)
+        }
+    }
+
+    private var since: Date { Date(timeIntervalSince1970: 1_796_860_800 - 86_400) } // 2026-12-09
+
+    func testDedupWithinAndAcrossFilesAndSubagentsFollowParent() throws {
+        try write("-Users-me-atlas/s1.jsonl", [user("refais le dashboard"), assistant(id: "1"), assistant(id: "1"), assistant(id: "2")])
+        // Session reprise : recopie l'appel 1 dans un autre fichier.
+        try write("-Users-me-atlas/s2.jsonl", [user("suite"), assistant(id: "1"), assistant(id: "3")])
+        try write("-Users-me-atlas/s1/subagents/agent-a.jsonl", [assistant(id: "4", model: "claude-haiku-5-5", cacheRead: 0, output: 1_000_000)])
+        let stats = try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        XCTAssertEqual(stats.calls, 4)
+        XCTAssertEqual(stats.duplicates, 2)
+
+        let rep = try store.report(period: .month, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000))
+        XCTAssertEqual(rep.calls, 4)
+        XCTAssertEqual(rep.mainCalls, 3, "le subagent ne compte pas dans le contexte du thread principal")
+        // 3 appels Opus : 3 × (20 $ sortie + 0,20 $ cache) ; 1 appel Haiku : 0,50 $.
+        XCTAssertEqual(rep.cost, 3 * 20.2 + 0.5, accuracy: 1e-6)
+        XCTAssertEqual(rep.projects.first?.name, "atlas")
+        XCTAssertEqual(rep.models, ["Opus", "Haiku"])
+    }
+
+    func testIncrementalAppendReadsOnlyNewBytesAndKeepsPartialLine() throws {
+        try write("-Users-me-atlas/s1.jsonl", [user("idée"), assistant(id: "1")])
+        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        // Ligne en cours d'écriture (sans \n final) : ignorée jusqu'à ce qu'elle soit complète.
+        let url = root.appending(path: "-Users-me-atlas/s1.jsonl")
+        let h = try FileHandle(forWritingTo: url)
+        try h.seekToEnd(); try h.write(contentsOf: Data(assistant(id: "2").utf8)); try h.close()
+        XCTAssertEqual(try UsageScanner.scan(root: root, store: store, quotaFile: nil).calls, 0)
+        try write("-Users-me-atlas/s1.jsonl", [""], append: true)
+        let s = try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        XCTAssertEqual(s.calls, 1)
+        XCTAssertEqual(try UsageScanner.scan(root: root, store: store, quotaFile: nil).filesRead, 0)
+        XCTAssertEqual(try store.daily(since: since).reduce(0) { $0 + $1.cost }, 2 * 20.2, accuracy: 1e-6)
+    }
+
+    func testHumanScopeExcludesRoutinesAutoProjectsAndSdk() throws {
+        try write("-Users-me-atlas/s1.jsonl", [user("refais le dashboard"), assistant(id: "1")])
+        try write("-Users-me-atlas/s2.jsonl", [user("Mets à jour le dashboard metrics"), assistant(id: "2")])
+        try write("-Users-me-atlas/s3.jsonl", [user("analyse", entry: "sdk-cli"), assistant(id: "3")])
+        try write("-Users-me-scratchpad/s4.jsonl", [user("sonde", cwd: "/tmp"), assistant(id: "4")])
+        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        let now = Date(timeIntervalSince1970: 1_796_900_000)
+        XCTAssertEqual(try store.report(period: .week, scope: .all, now: now).calls, 4)
+        let human = try store.report(period: .week, scope: .human, now: now)
+        XCTAssertEqual(human.calls, 1)
+        XCTAssertEqual(human.sessions.map(\.firstPrompt), ["refais le dashboard"])
+    }
+
+    func testUnknownModelCountsTokensButFlagsCost() throws {
+        try write("-Users-me-atlas/s1.jsonl", [user("x"), assistant(id: "1", model: "claude-futur-9")])
+        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        let rep = try store.report(period: .week, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000))
+        XCTAssertEqual(rep.unpriced, ["claude-futur-9"])
+        XCTAssertEqual(rep.cost, 0)
+        XCTAssertEqual(rep.totalTokens, 2_000_000)
+    }
+
+    func testReportBucketsAndPreviousPeriod() throws {
+        // Un appel aujourd'hui, un autre il y a 8 jours (période précédente pour « 7 j »).
+        try write("-Users-me-atlas/s1.jsonl", [
+            user("x"), assistant(id: "1"),
+            assistant(id: "2", ts: "2026-12-02T08:05:00.000Z", cacheRead: 0, output: 1_000_000),
+            // Historique antérieur aux deux périodes : sans lui, la variation n'est pas calculable.
+            assistant(id: "3", ts: "2026-11-20T08:05:00.000Z", cacheRead: 0, output: 1_000_000),
+        ])
+        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Europe/Brussels")!
+        let rep = try store.report(period: .week, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000), calendar: cal)
+        XCTAssertEqual(rep.buckets.count, 28)
+        XCTAssertEqual(rep.buckets.reduce(0) { $0 + $1.cost }, rep.cost, accuracy: 1e-9)
+        XCTAssertEqual(rep.cost, 20.2, accuracy: 1e-6)
+        XCTAssertEqual(try XCTUnwrap(rep.previousCost), 20, accuracy: 1e-6)
+        XCTAssertEqual(rep.heatmap.flatMap { $0 }.reduce(0, +), 20.2, accuracy: 1e-6)
+        XCTAssertEqual(rep.avgContext, 1_000_000)
+        XCTAssertEqual(rep.cacheShare, 1, accuracy: 1e-9)
+    }
+
+    func testLongPeriodsUseLocalDayBucketsAcrossDST() throws {
+        // Aujourd'hui, le jour du passage à l'heure d'hiver (25/10) et le 20/06 : seul « 180 j » couvre juin.
+        try write("-Users-me-atlas/s1.jsonl", [
+            user("x"), assistant(id: "1"),
+            assistant(id: "2", ts: "2026-10-25T12:00:00.000Z", cacheRead: 0),
+            assistant(id: "3", ts: "2026-06-20T08:05:00.000Z", cacheRead: 0),
+        ])
+        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Europe/Brussels")!
+        let now = Date(timeIntervalSince1970: 1_796_900_000)
+        for (period, cost) in [(UsagePeriod.quarter, 40.2), (.half, 60.2)] {
+            let rep = try store.report(period: period, scope: .all, now: now, calendar: cal)
+            XCTAssertEqual(rep.buckets.count, 30, "\(period)")
+            XCTAssertTrue(rep.buckets.allSatisfy { cal.component(.hour, from: $0.start) == 0 }, "\(period) : tranche hors minuit")
+            XCTAssertEqual(rep.buckets.first?.start, cal.date(byAdding: .day, value: -(period.days - 1), to: cal.startOfDay(for: now)))
+            XCTAssertEqual(rep.buckets.reduce(0) { $0 + $1.cost }, rep.cost, accuracy: 1e-9)
+            XCTAssertEqual(rep.cost, cost, accuracy: 1e-6, "\(period)")
+        }
+    }
+
+    /// Fixture : atlas (thread principal + subagent Haiku, deux jours) et notes (Sonnet), plus de l'historique.
+    private func writeTwoProjects() throws {
+        try FileManager.default.createDirectory(at: root.appending(path: "-Users-me-notes"), withIntermediateDirectories: true)
+        try write("-Users-me-atlas/s1.jsonl", [
+            user("refais le dashboard"), assistant(id: "1"),
+            assistant(id: "2", ts: "2026-12-09T15:00:00.000Z", cacheRead: 0),
+        ])
+        try write("-Users-me-atlas/s1/subagents/agent-a.jsonl", [assistant(id: "3", model: "claude-haiku-5-5", cacheRead: 0, output: 1_000_000)])
+        try write("-Users-me-notes/s2.jsonl", [
+            user("audit", cwd: "/Users/me/notes"), assistant(id: "4", model: "claude-sonnet-5-5", cacheRead: 0, output: 1_000_000),
+            assistant(id: "5", model: "claude-sonnet-5-5", ts: "2026-11-05T08:05:00.000Z", cacheRead: 0, output: 1_000_000),
+        ])
+        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+    }
+
+    func testExtendedSeriesAddUpToPeriodCost() throws {
+        try writeTwoProjects()
+        let now = Date(timeIntervalSince1970: 1_796_900_000)
+        let rep = try store.report(period: .month, scope: .all, now: now)
+        // Opus 20,2 + 20 ; Haiku 0,5 ; Sonnet 10 (le 05/11 est dans la période précédente).
+        XCTAssertEqual(rep.cost, 50.7, accuracy: 1e-6)
+        XCTAssertEqual(rep.buckets.reduce(0) { $0 + $1.cost }, rep.cost, accuracy: 1e-9)
+        XCTAssertEqual(rep.buckets.flatMap(\.costByKind.values).reduce(0, +), rep.cost, accuracy: 1e-9)
+        XCTAssertEqual(rep.projects.reduce(0) { $0 + $1.mainCost + $1.subCost }, rep.cost, accuracy: 1e-9)
+        XCTAssertEqual(rep.allSessions.reduce(0) { $0 + $1.cost }, rep.cost, accuracy: 1e-9)
+        XCTAssertEqual(rep.days.filter { $0.date >= rep.seriesStart }.reduce(0) { $0 + $1.cost }, rep.cost, accuracy: 1e-9)
+        XCTAssertEqual(rep.buckets.reduce(0) { $0 + $1.previousCost }, 10, accuracy: 1e-9)
+        XCTAssertEqual(rep.recentDailyRate, rep.cost / 7, accuracy: 1e-9)
+
+        let atlas = try XCTUnwrap(rep.projects.first { $0.name == "atlas" })
+        XCTAssertEqual(atlas.subCost, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(atlas.subCalls, 1)
+        XCTAssertEqual(atlas.sessions, 1, "le subagent appartient à la session de son parent")
+        let session = try XCTUnwrap(rep.allSessions.first)
+        XCTAssertEqual(session.family, "Opus")
+        XCTAssertEqual(session.calls, 3)
+        XCTAssertEqual(session.costPerCall, 40.7 / 3, accuracy: 1e-9)
+        XCTAssertGreaterThan(session.duration, 17 * 3600)
+
+        // 1M de cache lu Opus : 0,20 $ payés au lieu de 4 $ → 3,80 $ évités. Un appel à 1M de contexte > 220k.
+        XCTAssertEqual(rep.cacheSaved, 3.8, accuracy: 1e-9)
+        XCTAssertEqual(rep.cachePremium, 0)
+        XCTAssertEqual(rep.contextOver, 1)
+        let today = try XCTUnwrap(rep.buckets.last)
+        XCTAssertEqual(today.sessions, 2)
+        XCTAssertEqual(today.topSessionCost, 20.7, accuracy: 1e-9)
+        XCTAssertEqual(today.costPerCallP90, 20.7 / 2, accuracy: 1e-9)
+    }
+
+    func testCrossFilterByProjectModelAndDay() throws {
+        try writeTwoProjects()
+        let now = Date(timeIntervalSince1970: 1_796_900_000)
+        XCTAssertEqual(try store.report(period: .month, scope: .all, filter: UsageFilter(project: "notes"), now: now).cost, 10, accuracy: 1e-9)
+        let haiku = try store.report(period: .month, scope: .all, filter: UsageFilter(model: "Haiku"), now: now)
+        XCTAssertEqual(haiku.cost, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(haiku.models, ["Haiku"])
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Europe/Brussels")!
+        let day = try store.report(period: .month, scope: .all, filter: UsageFilter(day: Date(timeIntervalSince1970: 1_796_860_800 - 43_200)),
+                                   now: now, calendar: cal)
+        XCTAssertEqual(day.buckets.count, 24)
+        XCTAssertEqual(day.cost, 20, accuracy: 1e-9, "seul l'appel du 09/12 reste")
+        XCTAssertEqual(day.buckets.reduce(0) { $0 + $1.cost }, 20, accuracy: 1e-9)
+    }
+
+    func testNoDeltaWhenHistoryIsShorterThanPreviousPeriod() throws {
+        try write("-Users-me-atlas/s1.jsonl", [user("x"), assistant(id: "1")])
+        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        let rep = try store.report(period: .week, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000))
+        XCTAssertNil(rep.previousCost)
+        XCTAssertEqual(Fmt.delta(rep.cost, rep.previousCost), "historique court")
+        // Une session isolée bien plus ancienne ne fait pas un historique.
+        try write("-Users-me-atlas/s0.jsonl", [user("vieux"), assistant(id: "0", ts: "2026-05-17T08:05:00.000Z")])
+        try UsageScanner.scan(root: root, store: store, quotaFile: nil)
+        XCTAssertNil(try store.report(period: .week, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000)).previousCost)
+    }
+
+    func testQuotaFileParsing() throws {
+        let url = root.appending(path: "rate-limits.json")
+        try Data(#"{"ts":1796900000,"five_hour":{"used_percentage":42.5,"resets_at":1796910000},"seven_day":{"used_percentage":12}}"#.utf8).write(to: url)
+        let q = try XCTUnwrap(UsageScanner.readQuota(url))
+        XCTAssertEqual(q.fiveHour?.usedPercentage, 42.5)
+        XCTAssertEqual(q.fiveHour?.resetsAt, Date(timeIntervalSince1970: 1_796_910_000))
+        XCTAssertNil(q.sevenDay?.resetsAt)
+        XCTAssertNil(UsageScanner.readQuota(root.appending(path: "absent.json")))
+    }
+}

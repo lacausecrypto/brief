@@ -1,0 +1,192 @@
+import AppKit
+import SwiftUI
+import WidgetKit
+
+@main
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static var shared: AppDelegate?
+
+    private let model = UsageModel()
+    private let popover = NSPopover()
+    private var statusItem: NSStatusItem!
+    private var widgetDemo: WidgetDemoWindow?
+    private var analysis: AnalysisWindowController?
+
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        shared = delegate
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--usage") { runDaily(args: args, index: i) }
+        if let i = args.firstIndex(of: "--demo-widget") {
+            // Rend une taille du widget dans une fenêtre de verre, pour les captures.
+            func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+            let family: WidgetFamily = switch i + 1 < args.count ? args[i + 1] : "" {
+            case "small": .systemSmall
+            case "medium": .systemMedium
+            case "xl": .systemExtraLarge
+            default: .systemLarge
+            }
+            let period: UsagePeriod = switch value("--period") { case "day": .day; case "month": .month; case "quarter": .quarter; case "half": .half; default: .week }
+            let at = value("--at")?.split(separator: ",").compactMap { Double($0) } ?? [200, 200]
+            widgetDemo = WidgetDemoWindow(family: family, period: period, origin: CGPoint(x: at[0], y: at[1]))
+            return
+        }
+
+        if let i = args.firstIndex(of: "--demo-analysis") {
+            // Fenêtre Analyse sur les vraies données, sans barre des menus ni écriture des réglages partagés.
+            func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+            model.persists = false
+            model.period = switch value("--period") { case "day": .day; case "month": .month; case "quarter": .quarter; case "half": .half; default: .week }
+            model.tab = switch i + 1 < args.count ? args[i + 1] : "" {
+            case "sessions": .sessions
+            case "cache": .cache
+            case "projects": .projects
+            default: .overview
+            }
+            if let p = value("--project") { model.filter.project = p }
+            // Temps d'ouverture (critère < 200 ms) : rapport + fenêtre + premier rendu complet, synchrones.
+            let t0 = Date.now
+            model.refresh()
+            let at = value("--at")?.split(separator: ",").compactMap { Double($0) } ?? [120, 80]
+            openAnalysis(at: CGPoint(x: at[0], y: at[1]))
+            analysis?.window.displayIfNeeded()
+            print(String(format: "USAGE_OPEN=%.0fms", Date.now.timeIntervalSince(t0) * 1000))
+            analysis?.window.level = .floating // capture : rien ne passe devant
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                guard let f = self.analysis?.window.frame else { return }
+                let h = NSScreen.screens[0].frame.height
+                print("USAGE_RECT=\(Int(f.minX)),\(Int(h - f.maxY)),\(Int(f.width)),\(Int(f.height))")
+                fflush(stdout)
+            }
+            return
+        }
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = statusItem.button {
+            button.image = NSImage(systemSymbolName: "chart.bar.xaxis", accessibilityDescription: "Usage Claude")
+            button.imagePosition = .imageLeading
+            button.target = self
+            button.action = #selector(statusClicked)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        let host = NSHostingController(rootView: UsageRootView(model: model))
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
+        popover.behavior = .transient
+        model.onReport = { [weak self] r in self?.statusItem.button?.title = Fmt.money(r.todayCost) }
+        model.onOpenAnalysis = { [weak self] in
+            self?.popover.performClose(nil)
+            self?.openAnalysis()
+        }
+
+        // Scan au lancement puis toutes les 5 min ; chaque scan recharge le widget.
+        Task { @MainActor in
+            while !Task.isCancelled {
+                await self.model.scan()
+                try? await Task.sleep(for: .seconds(300))
+            }
+        }
+        if !UserDefaults.standard.bool(forKey: "didFirstLaunch") {
+            UserDefaults.standard.set(true, forKey: "didFirstLaunch")
+            do { try LoginItem.set(true) } catch { model.flash("Ouverture à la connexion : \(error.localizedDescription)") }
+        }
+    }
+
+    // widget → usageclaude://open (popover) ; usageclaude://analyse (fenêtre)
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme == UsageShared.urlScheme {
+            if url.host() == "analyse" { openAnalysis() } else { showPopover() }
+        }
+    }
+
+    private func openAnalysis(at origin: CGPoint? = nil) {
+        if analysis == nil { analysis = AnalysisWindowController(model: model) }
+        if model.report == nil { model.syncFromWidget() }
+        analysis!.show(at: origin)
+    }
+
+    // MARK: Barre des menus
+
+    @objc private func statusClicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            let menu = NSMenu()
+            menu.addItem(item("Analyse complète", #selector(openAnalysisMenu)))
+            menu.addItem(item("Rafraîchir maintenant", #selector(rescan)))
+            let login = item("Lancer à l'ouverture de session", #selector(toggleLogin))
+            login.state = LoginItem.isEnabled ? .on : .off
+            menu.addItem(login)
+            menu.addItem(.separator())
+            menu.addItem(item("Quitter Usage Claude", #selector(quit), key: "q"))
+            statusItem.menu = menu
+            statusItem.button?.performClick(nil)
+            statusItem.menu = nil
+        } else if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            showPopover()
+        }
+    }
+
+    private func showPopover() {
+        guard let button = statusItem?.button else { return }
+        model.syncFromWidget()
+        NSApp.activate()
+        if !popover.isShown { popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY) }
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        i.target = self
+        return i
+    }
+
+    @objc private func rescan() { Task { await model.scan() } }
+    @objc private func openAnalysisMenu() { openAnalysis() }
+    @objc private func toggleLogin() {
+        do { try LoginItem.set(!LoginItem.isEnabled) } catch {
+            let a = NSAlert()
+            a.messageText = "Lancement à l'ouverture de session"
+            a.informativeText = error.localizedDescription
+            a.runModal()
+        }
+    }
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    // MARK: CLI
+
+    /// `--usage [jours] [--human]` : scan incrémental puis coût par jour local, comparable à `ccusage claude daily`.
+    private func runDaily(args: [String], index i: Int) -> Never {
+        do {
+            let store = try UsageStore.openDefault()
+            let s = try UsageScanner.scan(store: store)
+            print(String(format: "USAGE_SCAN files=%d read=%d bytes=%lld calls=%d dup=%d %.2fs",
+                         s.files, s.filesRead, s.bytes, s.calls, s.duplicates, s.seconds))
+            // Temps de calcul du rapport (fenêtre Analyse) : la plus longue période, avec et sans filtre.
+            let t0 = Date.now
+            let half = try store.report(period: .half, scope: .all)
+            let t1 = Date.now
+            _ = try store.report(period: .month, scope: .all, filter: UsageFilter(project: half.projects.first?.name))
+            print(String(format: "USAGE_REPORT 180j=%.0fms 30j+filtre=%.0fms sessions=%d",
+                         t1.timeIntervalSince(t0) * 1000, Date.now.timeIntervalSince(t1) * 1000, half.allSessions.count))
+            let days = i + 1 < args.count ? Int(args[i + 1]) ?? 10 : 10
+            let since = Calendar.current.date(byAdding: .day, value: -(days - 1), to: Calendar.current.startOfDay(for: .now))!
+            for d in try store.daily(since: since, scope: args.contains("--human") ? .human : .all) {
+                print(String(format: "%@ %10.3f %14lld", d.day, d.cost, d.tokens))
+            }
+            exit(0)
+        } catch {
+            FileHandle.standardError.write(Data("Usage impossible : \(error.localizedDescription)\n".utf8))
+            exit(1)
+        }
+    }
+}
