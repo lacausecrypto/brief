@@ -7,8 +7,6 @@
   <a href="#français">Français</a> · <a href="#english">English</a>
 </p>
 
-<p align="center"><img src="docs/demo.gif" width="960" alt="Démo de Brief et Usage Claude / Brief and Usage Claude demo"></p>
-
 > [!IMPORTANT]
 > **Disponible uniquement sur macOS (27 ou plus récent).** Aucune version Windows, Linux ou web n'est prévue.
 > **Available on macOS only (27 or later).** No Windows, Linux or web version is planned.
@@ -16,6 +14,8 @@
 ---
 
 ## Français
+
+<p align="center"><img src="docs/demo-fr.gif" width="960" alt="Démo de Brief et Usage Claude, interface en français"></p>
 
 Deux apps de barre des menus indépendantes, chacune avec son widget de bureau, pour qui travaille avec [Claude Code](https://claude.com/claude-code) :
 
@@ -124,6 +124,8 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 ---
 
 ## English
+
+<p align="center"><img src="docs/demo-en.gif" width="960" alt="Brief and Usage Claude demo, English UI"></p>
 
 Two independent macOS menu bar apps, each with its own desktop widget, for people who work with [Claude Code](https://claude.com/claude-code):
 
@@ -245,7 +247,7 @@ Sources/UsageCore/    Usage Claude: UsageScanner (incremental scan)
 Sources/UsageShared/  Usage Claude: pricing, store, views and charts         · app + widget
 Sources/UsageWidget/  Usage Claude: WidgetKit extension
 scripts/              demo-data.ts (fake transcripts), make-icon.swift
-demo/                 Remotion project for docs/demo.gif
+demo/                 Remotion project for docs/demo-en.gif and docs/demo-fr.gif
 ```
 
 Changelog: [CHANGELOG.md](CHANGELOG.md) · License: [MIT](LICENSE).

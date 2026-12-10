@@ -1,5 +1,9 @@
 # Changelog
 
+## Docs · 2026-12-10
+
+- **GIF de démo en français et en anglais** : `docs/demo-fr.gif` dans la partie française du README, `docs/demo-en.gif` dans la partie anglaise (`demo/make-gif.sh [en|fr]`).
+
 ## 1.0.0 · Brief et Usage Claude · 2026-12-10
 
 Première version stable : les deux apps passent en 1.0.0.

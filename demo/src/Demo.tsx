@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { type Caption, SCENES, type Scene, T } from "./tokens";
+import { COPY, type Caption, type Lang, SCENES, type Scene, T } from "./tokens";
 
 const IMG_PX_PER_PT = 2; // captures Retina
 
@@ -61,18 +61,18 @@ const CaptionPill = ({ caption, local, total }: { caption: Caption; local: numbe
   );
 };
 
-export const Demo = () => {
+export const Demo = ({ lang }: { lang: Lang }) => {
   const frame = useCurrentFrame();
   return (
     <AbsoluteFill style={{ background: T.bg }}>
       {SCENES.map((s) => (
-        <SceneWrap key={s.id} scene={s} frame={frame} />
+        <SceneWrap key={s.id} scene={s} frame={frame} lang={lang} />
       ))}
     </AbsoluteFill>
   );
 };
 
-const SceneWrap = ({ scene, frame }: { scene: Scene; frame: number }) => {
+const SceneWrap = ({ scene, frame, lang }: { scene: Scene; frame: number; lang: Lang }) => {
   const from = Math.round(scene.start * T.fps);
   const total = Math.round(scene.dur * T.fps);
   const local = frame - from;
@@ -85,17 +85,17 @@ const SceneWrap = ({ scene, frame }: { scene: Scene; frame: number }) => {
           extrapolateRight: "clamp",
         });
   let body: ReactNode;
-  if (scene.kind === "shot") body = <SizedShot scene={scene} local={local} total={total} />;
-  else body = <TextScene scene={scene} local={local} />;
+  if (scene.kind === "shot") body = <SizedShot scene={scene} local={local} total={total} lang={lang} />;
+  else body = <TextScene scene={scene} local={local} lang={lang} />;
   return (
     <AbsoluteFill style={{ opacity }}>
       {body}
-      {scene.caption ? <CaptionPill caption={scene.caption} local={local} total={total} /> : null}
+      {scene.caption ? <CaptionPill caption={scene.caption[lang]} local={local} total={total} /> : null}
     </AbsoluteFill>
   );
 };
 
-const SizedShot = ({ scene, local, total }: { scene: Scene; local: number; total: number }) => {
+const SizedShot = ({ scene, local, total, lang }: { scene: Scene; local: number; total: number; lang: Lang }) => {
   const shot = scene.shot;
   if (!shot) throw new Error(`scène ${scene.id} sans capture`);
   const t = interpolate(local, [0, total], [0, 1], { easing: Easing.inOut(Easing.cubic), extrapolateRight: "clamp" });
@@ -114,7 +114,7 @@ const SizedShot = ({ scene, local, total }: { scene: Scene; local: number; total
           transformOrigin: "50% 0%",
         }}
       >
-        <Img src={staticFile(shot.file)} style={{ display: "block", width: "100%" }} />
+        <Img src={staticFile(`${lang}/${shot.file}`)} style={{ display: "block", width: "100%" }} />
       </div>
     </AbsoluteFill>
   );
@@ -132,7 +132,7 @@ const NATIVE: Record<string, number> = {
   "usage-projects.png": (1060 + 56) * 2,
 };
 
-const TextScene = ({ scene, local }: { scene: Scene; local: number }) => {
+const TextScene = ({ scene, local, lang }: { scene: Scene; local: number; lang: Lang }) => {
   const rise = interpolate(local, [0, 18], [24, 0], { easing: Easing.out(Easing.cubic), extrapolateRight: "clamp" });
   const common = { fontFamily: T.font, color: T.fg, textAlign: "center" as const };
   if (scene.kind === "title") {
@@ -141,13 +141,13 @@ const TextScene = ({ scene, local }: { scene: Scene; local: number }) => {
         <div style={{ ...common, fontSize: 112, fontWeight: 700, letterSpacing: -2 }}>
           Brief <span style={{ color: T.accent }}>·</span> Usage Claude
         </div>
-        <div style={{ ...common, fontSize: 48, color: T.fgDim, marginTop: 20 }}>macOS menu bar apps for Claude Code</div>
+        <div style={{ ...common, fontSize: 48, color: T.fgDim, marginTop: 20 }}>{COPY[lang].tagline}</div>
       </AbsoluteFill>
     );
   }
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", transform: `translateY(${rise}px)` }}>
-      <div style={{ ...common, fontSize: 60, fontWeight: 600 }}>macOS only · local-first</div>
+      <div style={{ ...common, fontSize: 60, fontWeight: 600 }}>{COPY[lang].end}</div>
       <div style={{ ...common, fontSize: 52, color: T.accent, marginTop: 28, fontFamily: T.mono }}>
         github.com/lacausecrypto/brief
       </div>

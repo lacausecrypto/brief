@@ -21,7 +21,7 @@ export CLAUDE_CONFIG_DIR="$D/claude" USAGE_DATA_DIR="$D/usage" BRIEF_DATA_DIR="$
 R="$REPO/build/dd/Build/Products/Release"
 B="$R/Brief.app/Contents/MacOS/Brief"
 U="$R/Usage Claude.app/Contents/MacOS/Usage Claude"
-OUT="$HERE/public"
+OUT="$HERE/public/$LANG_ID"
 PAD=28   # marge en points autour du panneau (ombre)
 BGCOLOR="0.051,0.063,0.090"   # #0d1017, identique à tokens.ts (bg)
 mkdir -p "$OUT"
