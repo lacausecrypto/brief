@@ -21,11 +21,14 @@ final class AppModel {
     var selection: Int64?
     var toast: String?
     var focusToken = 0
+    /// La dernière erreur relève de l'assistant (CLI absent, compte déconnecté) : le panneau propose de l'ouvrir.
+    var needsSetup = false
     var model: BriefModel { didSet { UserDefaults.standard.set(model.rawValue, forKey: "model") } }
 
     @ObservationIgnored let store: PromptStore
     @ObservationIgnored var onClose: () -> Void = {}
     @ObservationIgnored var onPaste: (String) -> Void = { _ in }
+    @ObservationIgnored var onSetup: () -> Void = {}
     @ObservationIgnored private var cli: ClaudeCLI?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
@@ -73,6 +76,7 @@ final class AppModel {
 
     private func run(idea: String, id: Int64, model: BriefModel, system: String) async {
         timedOut = false
+        needsSetup = false
         lastActivity = .now
         let watchdog = Task { [weak self] in
             while !Task.isCancelled {
@@ -114,6 +118,8 @@ final class AppModel {
         } catch is CancellationError {
             withAnimation(.snappy) { phase = .failed(String(localized: "Annulé.")) }
         } catch {
+            needsSetup = (error as? OptimizerError)?.needsSetup == true
+            if needsSetup { cli = nil }
             withAnimation(.snappy) { phase = .failed(error.localizedDescription) }
         }
     }
@@ -251,14 +257,21 @@ final class AppModel {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// Menu « Importer l'historique » : résultat en toast.
     func importHistory() async {
         flash(String(localized: "Import des transcripts…"))
         do {
-            let prompts = try await Task.detached(priority: .userInitiated) { try TranscriptImporter.scan() }.value
-            let added = try store.importPrompts(prompts)
-            didChangeLibrary()
-            flash(String(localized: "\(added) prompts importés (\(prompts.count) trouvés)"))
+            let (added, found) = try await importPrompts()
+            flash(String(localized: "\(added) prompts importés (\(found) trouvés)"))
         } catch { flash(String(localized: "Import impossible : \(error.localizedDescription)")) }
+    }
+
+    /// Import idempotent des transcripts Claude Code : (ajoutés, trouvés).
+    func importPrompts() async throws -> (added: Int, found: Int) {
+        let prompts = try await Task.detached(priority: .userInitiated) { try TranscriptImporter.scan() }.value
+        let added = try store.importPrompts(prompts)
+        didChangeLibrary()
+        return (added, prompts.count)
     }
 
     // MARK: Utilitaires

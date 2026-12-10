@@ -77,7 +77,7 @@ defaults write "$HOME/Library/Group Containers/$G/Library/Preferences/$G" usage.
 
 Pas de binaire signé distribué : on compile depuis les sources.
 
-Prérequis : macOS 27+, Xcode 27 avec un compte Apple Development connecté, [`xcodegen`](https://github.com/yonaskolb/XcodeGen), le CLI [`claude`](https://claude.com/claude-code) connecté (pour Brief).
+Prérequis : macOS 27+, Xcode 27 avec un compte Apple Development connecté, [`xcodegen`](https://github.com/yonaskolb/XcodeGen). Claude Code n'a pas besoin d'être installé : l'assistant de Brief s'en charge.
 
 ```sh
 cp Config/Local.xcconfig.example Config/Local.xcconfig   # renseigne ton Team ID et ton préfixe de bundle
@@ -91,6 +91,16 @@ open /Applications/Brief.app "/Applications/Usage Claude.app"
 ```
 
 Widgets : clic droit sur le bureau → Modifier les widgets → Brief / Usage Claude.
+
+**Premier lancement de Brief** : l'assistant de configuration s'ouvre tant que Claude Code n'est pas prêt (menu Brief → Assistant de configuration… pour le rouvrir). Le bouton « Configurer » enchaîne :
+
+1. copie dans Applications si Brief tourne depuis l'image disque ou un volume en lecture seule, puis relance ;
+2. installation de Claude Code par l'installeur officiel (`claude.ai/install.sh`, dans `~/.local/bin`, sans toucher à tes fichiers shell), ou mise à jour s'il est trop ancien ;
+3. connexion : la page s'ouvre dans le navigateur, Brief reprend dès qu'elle aboutit (champ de code en secours, case « facturation API ») ;
+4. premier essai avec Haiku, enregistré dans la bibliothèque pour que le widget ait un prompt à afficher ;
+5. widget : détecté dès qu'il est posé sur le bureau, avec un avertissement si les widgets y sont masqués.
+
+L'ouverture à la session, le raccourci global (premier préréglage libre) et l'import de l'historique sont réglés sans question. Le collage direct (Accessibilité) reste facultatif. Si Claude Code se déconnecte plus tard, le panneau propose « Réparer… ».
 
 Tests (logique métier : parseurs, prompt système, store, import, tarifs, scan incrémental, rapport) :
 
@@ -106,6 +116,9 @@ B=/Applications/Brief.app/Contents/MacOS/Brief
 $B --import                    # importe les transcripts : found=… added=…
 $B --optimize "idée" [--fast]  # résultat sur stdout, timings sur stderr
 $B --demo idle|thinking|result|library --at x,y
+$B --setup check               # état : cli=… loggedIn=… location=… widgets=… hiddenOnDesktop=…
+$B --setup install|login|trial|move   # une étape de l'assistant, sans fenêtre
+$B --demo-setup start|install|login|trial|widget|done --at x,y
 
 U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [jours] [--human]   # scan, puis coût et tokens par jour (comparable à ccusage)
@@ -113,12 +126,13 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
 ```
 
-**Données de démo** : `bun scripts/demo-data.ts <dossier>` génère 180 jours de transcripts fictifs. Les variables `CLAUDE_CONFIG_DIR`, `USAGE_DATA_DIR` et `BRIEF_DATA_DIR` redirigent les apps vers ce dossier, sans toucher à tes vraies données. Le GIF se refait avec [`demo/`](demo/) (Remotion).
+**Données de démo** : `bun scripts/demo-data.ts <dossier>` génère 180 jours de transcripts fictifs. Les variables `CLAUDE_CONFIG_DIR`, `USAGE_DATA_DIR` et `BRIEF_DATA_DIR` redirigent les apps vers ce dossier, sans toucher à tes vraies données. Pour l'assistant, `BRIEF_HOME` remplace le dossier personnel (sonde et installation de Claude Code) et `BRIEF_APPLICATIONS_DIR` la destination de la copie. Le GIF se refait avec [`demo/`](demo/) (Remotion).
 
 ### Confidentialité
 
 - Tout reste local : `brief.sqlite` et `usage.sqlite` (SQLite WAL) dans `~/Library/Group Containers/<App Group>/`.
 - Usage Claude ne fait que lire les transcripts. Seul l'appel de Brief au CLI `claude` sort de la machine : sans outils, sans MCP, sans réglages ni persistance de session, depuis un dossier vide pour ne charger aucun `CLAUDE.md` de projet.
+- L'assistant télécharge l'installeur officiel de Claude Code depuis `claude.ai` seulement si le CLI est absent.
 - Ni serveur, ni télémétrie, ni analytics.
 
 ---
@@ -187,7 +201,7 @@ defaults write "$HOME/Library/Group Containers/$G/Library/Preferences/$G" usage.
 
 No signed binary is distributed: build from source.
 
-Requirements: macOS 27+, Xcode 27 signed in with an Apple Development account, [`xcodegen`](https://github.com/yonaskolb/XcodeGen), the [`claude`](https://claude.com/claude-code) CLI signed in (for Brief).
+Requirements: macOS 27+, Xcode 27 signed in with an Apple Development account, [`xcodegen`](https://github.com/yonaskolb/XcodeGen). Claude Code doesn't need to be installed: Brief's setup assistant handles it.
 
 ```sh
 cp Config/Local.xcconfig.example Config/Local.xcconfig   # set your Team ID and bundle ID prefix
@@ -201,6 +215,16 @@ open /Applications/Brief.app "/Applications/Usage Claude.app"
 ```
 
 Widgets: right-click the desktop → Edit Widgets → Brief / Usage Claude.
+
+**First launch of Brief**: the setup assistant opens until Claude Code is ready (Brief menu → Setup Assistant… to reopen it). The “Set up” button chains:
+
+1. copy to Applications if Brief runs from the disk image or a read-only volume, then relaunch;
+2. Claude Code installation with the official installer (`claude.ai/install.sh`, into `~/.local/bin`, without touching your shell files), or an update if it's too old;
+3. sign-in: the page opens in the browser and Brief resumes as soon as it completes (code field as a fallback, “API billing” checkbox);
+4. first test with Haiku, saved to the library so the widget has a prompt to show;
+5. widget: detected as soon as it's placed on the desktop, with a warning if widgets are hidden there.
+
+Open at login, the global shortcut (first free preset) and history import are set without asking. Direct paste (Accessibility) stays optional. If Claude Code gets signed out later, the panel offers “Fix…”.
 
 Tests (business logic: parsers, system prompt, store, import, pricing, incremental scan, report):
 
@@ -216,6 +240,9 @@ B=/Applications/Brief.app/Contents/MacOS/Brief
 $B --import                    # import transcripts: found=… added=…
 $B --optimize "idea" [--fast]  # result on stdout, timings on stderr
 $B --demo idle|thinking|result|library --at x,y
+$B --setup check               # state: cli=… loggedIn=… location=… widgets=… hiddenOnDesktop=…
+$B --setup install|login|trial|move   # one assistant step, no window
+$B --demo-setup start|install|login|trial|widget|done --at x,y
 
 U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [days] [--human]    # scan, then cost and tokens per day (comparable to ccusage)
@@ -223,12 +250,13 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
 ```
 
-**Demo data**: `bun scripts/demo-data.ts <dir>` generates 180 days of fake transcripts. `CLAUDE_CONFIG_DIR`, `USAGE_DATA_DIR` and `BRIEF_DATA_DIR` point the apps at that folder without touching your real data. The GIF is rebuilt from [`demo/`](demo/) (Remotion).
+**Demo data**: `bun scripts/demo-data.ts <dir>` generates 180 days of fake transcripts. `CLAUDE_CONFIG_DIR`, `USAGE_DATA_DIR` and `BRIEF_DATA_DIR` point the apps at that folder without touching your real data. For the assistant, `BRIEF_HOME` replaces the home folder (Claude Code probe and install) and `BRIEF_APPLICATIONS_DIR` the copy destination. The GIF is rebuilt from [`demo/`](demo/) (Remotion).
 
 ### Privacy
 
 - Everything stays on your Mac: `brief.sqlite` and `usage.sqlite` (SQLite WAL) in `~/Library/Group Containers/<App Group>/`.
 - Usage Claude only reads transcripts. The only thing leaving the machine is Brief's call to the `claude` CLI: no tools, no MCP, no settings, no session persistence, run from an empty folder so no project `CLAUDE.md` is loaded.
+- The assistant downloads Claude Code's official installer from `claude.ai` only when the CLI is missing.
 - No server, no telemetry, no analytics.
 
 ---

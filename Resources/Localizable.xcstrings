@@ -292,6 +292,46 @@
         }
       }
     },
+    "%lld prompts importés" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld prompt imported"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld prompts imported"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld prompt importé"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld prompts importés"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld prompts importés (%lld trouvés)" : {
       "localizations" : {
         "en" : {
@@ -518,6 +558,16 @@
         }
       }
     },
+    "Assistant de configuration…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setup Assistant…"
+          }
+        }
+      }
+    },
     "Aucun appel" : {
       "localizations" : {
         "en" : {
@@ -558,6 +608,16 @@
         }
       }
     },
+    "Aucun raccourci libre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No free shortcut"
+          }
+        }
+      }
+    },
     "Aucun résultat." : {
       "localizations" : {
         "en" : {
@@ -594,6 +654,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Allow direct paste (⌥↩)…"
+          }
+        }
+      }
+    },
+    "Autoriser…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow…"
+          }
+        }
+      }
+    },
+    "Autorisé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allowed"
           }
         }
       }
@@ -639,12 +719,72 @@
         }
       }
     },
-    "CLI `claude` introuvable dans le PATH du shell de connexion." : {
+    "Brief détecte le widget dès qu'il est posé." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "`claude` CLI not found in the login shell PATH."
+            "value" : "Brief detects the widget as soon as it's placed."
+          }
+        }
+      }
+    },
+    "Brief ne peut pas le détecter sur ce Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brief can't detect it on this Mac."
+          }
+        }
+      }
+    },
+    "Brief réécrit ton idée avec Haiku…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brief is rewriting your idea with Haiku…"
+          }
+        }
+      }
+    },
+    "Brief réécrit une idée pour vérifier que tout fonctionne." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brief rewrites an idea to check that everything works."
+          }
+        }
+      }
+    },
+    "Brief tourne depuis l'image disque : il doit être copié dans Applications pour que le widget apparaisse." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brief is running from the disk image. It must be copied to Applications for the widget to appear."
+          }
+        }
+      }
+    },
+    "Brief, puis glisser" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brief, then drag"
+          }
+        }
+      }
+    },
+    "C'est fait" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
           }
         }
       }
@@ -709,6 +849,56 @@
         }
       }
     },
+    "Cette version de Claude Code est trop ancienne." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of Claude Code is too old."
+          }
+        }
+      }
+    },
+    "Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code"
+          }
+        }
+      }
+    },
+    "Claude Code n'est connecté à aucun compte." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code isn't signed in to any account."
+          }
+        }
+      }
+    },
+    "Claude Code n'est pas installé sur ce Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code isn't installed on this Mac."
+          }
+        }
+      }
+    },
+    "Claude Code ne voit toujours aucun compte." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code still doesn't see an account."
+          }
+        }
+      }
+    },
     "Claude a renvoyé une erreur : %@" : {
       "localizations" : {
         "en" : {
@@ -769,6 +959,46 @@
         }
       }
     },
+    "Clic droit sur le bureau, puis « Modifier les widgets… »." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right-click the desktop, then choose “Edit Widgets…”."
+          }
+        }
+      }
+    },
+    "Cliquer pour réparer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click to fix"
+          }
+        }
+      }
+    },
+    "Code affiché" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code shown"
+          }
+        }
+      }
+    },
+    "Collage direct" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct paste"
+          }
+        }
+      }
+    },
     "Collage direct autorisé" : {
       "localizations" : {
         "en" : {
@@ -785,6 +1015,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paste"
+          }
+        }
+      }
+    },
+    "Compte Claude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude account"
+          }
+        }
+      }
+    },
+    "Configuration…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setting up…"
+          }
+        }
+      }
+    },
+    "Configurer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up"
+          }
+        }
+      }
+    },
+    "Configurer Brief" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up Brief"
+          }
+        }
+      }
+    },
+    "Connecte-toi dans la page qui vient de s'ouvrir. Brief continue tout seul ensuite." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in on the page that just opened. Brief takes it from there."
+          }
+        }
+      }
+    },
+    "Connecté" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in"
+          }
+        }
+      }
+    },
+    "Connecté · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in · %@"
+          }
+        }
+      }
+    },
+    "Connexion interrompue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in stopped."
           }
         }
       }
@@ -829,12 +1139,32 @@
         }
       }
     },
+    "Copie dans Applications…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copying to Applications…"
+          }
+        }
+      }
+    },
     "Copier" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy"
+          }
+        }
+      }
+    },
+    "Copier dans Applications" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy to Applications"
           }
         }
       }
@@ -1040,6 +1370,26 @@
         }
       }
     },
+    "Essai interrompu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test stopped."
+          }
+        }
+      }
+    },
+    "Facultatif" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional"
+          }
+        }
+      }
+    },
     "Favori" : {
       "localizations" : {
         "en" : {
@@ -1120,6 +1470,16 @@
         }
       }
     },
+    "Import de l'historique…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importing history…"
+          }
+        }
+      }
+    },
     "Import des transcripts…" : {
       "localizations" : {
         "en" : {
@@ -1160,12 +1520,122 @@
         }
       }
     },
+    "Import…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importing…"
+          }
+        }
+      }
+    },
+    "Impossible de copier Brief dans Applications : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't copy Brief to Applications: %@"
+          }
+        }
+      }
+    },
+    "Installation interrompue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installation stopped."
+          }
+        }
+      }
+    },
+    "Installation…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installing…"
+          }
+        }
+      }
+    },
+    "Installé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed"
+          }
+        }
+      }
+    },
+    "Installé · version %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed · version %@"
+          }
+        }
+      }
+    },
+    "J'utilise la facturation API (compte Console)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I use API billing (Console account)"
+          }
+        }
+      }
+    },
     "Journée entière" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Whole day"
+          }
+        }
+      }
+    },
+    "L'installation de Claude Code a échoué : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code installation failed: %@"
+          }
+        }
+      }
+    },
+    "La connexion a expiré. Brief la relance." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in timed out. Brief is restarting it."
+          }
+        }
+      }
+    },
+    "La connexion n'a pas abouti : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in didn't complete: %@"
+          }
+        }
+      }
+    },
+    "La mise à jour de Claude Code a échoué : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code update failed: %@"
           }
         }
       }
@@ -1210,6 +1680,16 @@
         }
       }
     },
+    "Le navigateur ne s'est pas ouvert, ou la page affiche un code ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browser didn't open, or the page shows a code?"
+          }
+        }
+      }
+    },
     "Le raccourci %@ est déjà pris par une autre app (OSStatus %d)." : {
       "localizations" : {
         "en" : {
@@ -1222,6 +1702,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le raccourci %1$@ est déjà pris par une autre app (OSStatus %2$d)."
+          }
+        }
+      }
+    },
+    "Le widget a été retiré." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The widget was removed."
+          }
+        }
+      }
+    },
+    "Le widget est en place." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The widget is in place."
+          }
+        }
+      }
+    },
+    "Les widgets sont masqués sur le bureau." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets are hidden on the desktop."
           }
         }
       }
@@ -1246,12 +1756,32 @@
         }
       }
     },
+    "Mise à jour de Claude Code…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating Claude Code…"
+          }
+        }
+      }
+    },
     "Mix des modèles" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Model mix"
+          }
+        }
+      }
+    },
+    "Modifier les widgets…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Widgets…"
           }
         }
       }
@@ -1326,12 +1856,72 @@
         }
       }
     },
+    "Ouverture à la session" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open at login"
+          }
+        }
+      }
+    },
+    "Ouverture à la session désactivée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open at login is off"
+          }
+        }
+      }
+    },
+    "Ouverture à la session à approuver" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open at login needs approval"
+          }
+        }
+      }
+    },
+    "Ouvre Brief avec %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Brief with %@"
+          }
+        }
+      }
+    },
     "Ouvrir Brief" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Brief"
+          }
+        }
+      }
+    },
+    "Ouvrir Bureau et Dock" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Desktop & Dock"
+          }
+        }
+      }
+    },
+    "Ouvrir la page" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open page"
           }
         }
       }
@@ -1376,12 +1966,32 @@
         }
       }
     },
+    "Pas encore connecté. Brief ouvre la page de connexion dans ton navigateur." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in yet. Brief opens the sign-in page in your browser."
+          }
+        }
+      }
+    },
     "Pas encore de données : lance Usage Claude, il scanne les transcripts." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No data yet: open Usage Claude to scan your transcripts."
+          }
+        }
+      }
+    },
+    "Pas encore installé. Brief l'installe pour toi (environ 1 min)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not installed yet. Brief installs it for you (about 1 min)."
           }
         }
       }
@@ -1432,12 +2042,32 @@
         }
       }
     },
+    "Plus tard" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        }
+      }
+    },
     "Pourquoi ça coûte" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Why it costs"
+          }
+        }
+      }
+    },
+    "Premier essai" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First test"
           }
         }
       }
@@ -1598,6 +2228,16 @@
         }
       }
     },
+    "Raccourci %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcut %@"
+          }
+        }
+      }
+    },
     "Raccourci indisponible" : {
       "localizations" : {
         "en" : {
@@ -1654,6 +2294,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Recherche…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
           }
         }
       }
@@ -1734,6 +2384,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recent"
+          }
+        }
+      }
+    },
+    "Réessayer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "Réglé automatiquement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up automatically"
+          }
+        }
+      }
+    },
+    "Réparer…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fix…"
           }
         }
       }
@@ -1918,6 +2598,26 @@
         }
       }
     },
+    "Terminer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish"
+          }
+        }
+      }
+    },
+    "Terminer sans widget" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish without widget"
+          }
+        }
+      }
+    },
     "Tes prompts favoris, copiés en un clic." : {
       "localizations" : {
         "en" : {
@@ -1954,6 +2654,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Main thread · %@"
+          }
+        }
+      }
+    },
+    "Ton compte Claude (Pro, Max ou facturation API)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Claude account (Pro, Max or API billing)."
           }
         }
       }
@@ -2014,6 +2724,16 @@
         }
       }
     },
+    "Tu as déjà des prompts passés par Brief." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You already have prompts that went through Brief."
+          }
+        }
+      }
+    },
     "Type" : {
       "localizations" : {
         "en" : {
@@ -2024,12 +2744,42 @@
         }
       }
     },
+    "Téléchargement de Claude Code…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading Claude Code…"
+          }
+        }
+      }
+    },
+    "Un clic installe et règle tout ce qui peut l'être. Il ne te restera que deux gestes : te connecter et poser le widget." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One click installs and sets up everything that can be automated. Only two steps are left to you: signing in and placing the widget."
+          }
+        }
+      }
+    },
     "Un taux bas = du contexte réécrit (TTL expiré, /clear, nouveau projet)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "A low rate means rewritten context (TTL expired, /clear, new project)"
+          }
+        }
+      }
+    },
+    "Une idée à réécrire" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An idea to rewrite"
           }
         }
       }
@@ -2064,6 +2814,26 @@
         }
       }
     },
+    "Valider" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submit"
+          }
+        }
+      }
+    },
+    "Version trop ancienne. Brief la met à jour." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version too old. Brief is updating it."
+          }
+        }
+      }
+    },
     "Vue d'ensemble" : {
       "localizations" : {
         "en" : {
@@ -2074,12 +2844,38 @@
         }
       }
     },
+    "Widget sur le bureau" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widget on the desktop"
+          }
+        }
+      }
+    },
     "Zéro" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zero"
+          }
+        }
+      }
+    },
+    "`%@` n'a pas répondu en %lld s." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "`%1$@` n'a pas répondu en %2$lld s."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`%@` didn't respond within %lld s."
           }
         }
       }
@@ -2318,6 +3114,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "never scanned"
+          }
+        }
+      }
+    },
+    "le script téléchargé n'est pas un installeur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the downloaded script isn't an installer"
           }
         }
       }
@@ -2565,12 +3371,32 @@
         }
       }
     },
+    "téléchargement refusé (HTTP %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "download refused (HTTP %lld)"
+          }
+        }
+      }
+    },
     "À trancher par toi" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "For you to decide"
+          }
+        }
+      }
+    },
+    "Ça marche. Ce prompt est dans ta bibliothèque et dans le widget." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It works. This prompt is in your library and in the widget."
           }
         }
       }
@@ -2687,6 +3513,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "≈ %@ over 30 d"
+          }
+        }
+      }
+    },
+    "⌥↩ colle le résultat directement dans l'app d'où tu viens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥↩ pastes the result straight into the app you came from."
+          }
+        }
+      }
+    },
+    "Clic droit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right-click"
           }
         }
       }
