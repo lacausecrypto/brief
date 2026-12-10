@@ -107,12 +107,14 @@ extension Fmt {
 
     static func duration(_ t: TimeInterval) -> String {
         let m = Int(t / 60)
-        return m < 60 ? "\(m) min" : m < 48 * 60 ? "\(m / 60) h \(String(format: "%02d", m % 60))" : "\(m / 1440) j"
+        return m < 60 ? String(localized: "\(m) min")
+            : m < 48 * 60 ? String(localized: "\(m / 60) h \(String(format: "%02d", m % 60))")
+            : String(localized: "\(m / 1440) j")
     }
 
     static func prompt(_ s: String, limit: Int = 90) -> String {
         let flat = s.replacing(/\s+/, with: " ")
-        return flat.isEmpty ? "(sans prompt)" : flat.count > limit ? String(flat.prefix(limit)) + "…" : flat
+        return flat.isEmpty ? String(localized: "(sans prompt)") : flat.count > limit ? String(flat.prefix(limit)) + "…" : flat
     }
 }
 
@@ -265,9 +267,9 @@ struct CumulativeChart: View {
         var parts: [String] = []
         if let p = projection(r) {
             let when = r.period == .day ? p.end.formatted(.dateTime.hour().minute()) : p.end.formatted(.dateTime.day().month(.abbreviated))
-            parts.append("≈ \(Fmt.money(p.value)) au \(when)")
+            parts.append(String(localized: "≈ \(Fmt.money(p.value)) au \(when)"))
         }
-        if r.previousCost != nil { parts.append("pointillé : précédente") }
+        if r.previousCost != nil { parts.append(String(localized: "pointillé : précédente")) }
         return parts.joined(separator: " · ")
     }
 
@@ -280,15 +282,16 @@ struct CumulativeChart: View {
         let upTo = report.buckets.filter { $0.start <= b.start }
         let cum = upTo.reduce(0) { $0 + $1.cost }
         let prevCum = upTo.reduce(0) { $0 + $1.previousCost }
-        var rows: [ChartTooltip.Row] = [.init(color: Theme.accent, label: "Cumul", value: Fmt.money(cum))]
+        var rows: [ChartTooltip.Row] = [.init(color: Theme.accent, label: String(localized: "Cumul"), value: Fmt.money(cum))]
         if report.previousCost != nil {
-            rows.append(.init(color: .secondary, label: "Période précédente", value: Fmt.money(prevCum), dashed: true))
-            rows.append(.init(label: "Écart", value: Fmt.signedMoney(cum - prevCum)))
+            rows.append(.init(color: .secondary, label: String(localized: "Période précédente"), value: Fmt.money(prevCum), dashed: true))
+            rows.append(.init(label: String(localized: "Écart"), value: Fmt.signedMoney(cum - prevCum)))
         }
-        rows.append(.init(label: "Dans la tranche", value: Fmt.money(b.cost)))
-        var footer = ["Rythme récent : \(Fmt.money(report.recentDailyRate)) / jour"]
+        rows.append(.init(label: String(localized: "Dans la tranche"), value: Fmt.money(b.cost)))
+        var footer = [String(localized: "Rythme récent : \(Fmt.money(report.recentDailyRate)) / jour")]
         if let p = Self.projection(report) {
-            footer.append("Projection +\(p.days < 1 ? "6 h" : "\(Int(p.days)) j") : ≈ \(Fmt.money(p.value))")
+            let span = p.days < 1 ? String(localized: "6 h") : String(localized: "\(Int(p.days)) j")
+            footer.append(String(localized: "Projection +\(span) : ≈ \(Fmt.money(p.value))"))
         }
         return ChartTooltip(title: Fmt.span(b.start, b.end), rows: rows, footer: footer)
     }
@@ -339,7 +342,7 @@ struct ModelMixChart: View {
                 .init(color: UsagePalette.color(m, scheme), label: "\(m)  \(Fmt.percent((b.costByModel[m] ?? 0) / total))",
                       value: Fmt.money(b.costByModel[m] ?? 0))
             },
-            footer: b.cost > 0 ? ["\(Fmt.count(b.calls, "appel")) · \(Fmt.money(b.cost))"] : ["Aucun appel"]
+            footer: b.cost > 0 ? ["\(Fmt.calls(b.calls)) · \(Fmt.money(b.cost))"] : [String(localized: "Aucun appel")]
         )
     }
 }
@@ -351,6 +354,8 @@ struct CalendarHeatmap: View {
     var interactive = false
     var onSelectDay: ((Date) -> Void)?
     @State private var hoverPoint: CGPoint?
+
+    private let dayLetters = Fmt.weekdays(\.veryShortStandaloneWeekdaySymbols)
 
     private struct Layout {
         let cw: CGFloat
@@ -400,8 +405,8 @@ struct CalendarHeatmap: View {
                                      at: CGPoint(x: r.minX, y: 5), anchor: .leading)
                         }
                     }
-                    for (row, label) in [(0, "L"), (2, "M"), (4, "V"), (6, "D")] {
-                        ctx.draw(Text(label).font(.system(size: 7)).foregroundStyle(.secondary),
+                    for row in [0, 2, 4, 6] {
+                        ctx.draw(Text(dayLetters[row]).font(.system(size: 7)).foregroundStyle(.secondary),
                                  at: CGPoint(x: 4, y: l.top + CGFloat(row) * (l.ch + l.gap) + l.ch / 2))
                     }
                 }
@@ -425,9 +430,10 @@ struct CalendarHeatmap: View {
     private func tooltip(_ d: DayStat) -> some View {
         ChartTooltip(
             title: d.date.formatted(.dateTime.weekday(.wide).day().month(.wide)),
-            rows: [.init(color: Theme.accent, label: "Coût", value: Fmt.money(d.cost)),
-                   .init(label: "Appels", value: "\(d.calls)")],
-            footer: d.cost > 0 ? ["Projet principal : \(d.topProject)", "Clic : filtrer sur ce jour"] : ["Aucun appel"],
+            rows: [.init(color: Theme.accent, label: String(localized: "Coût"), value: Fmt.money(d.cost)),
+                   .init(label: String(localized: "Appels"), value: "\(d.calls)")],
+            footer: d.cost > 0 ? [String(localized: "Projet principal : \(d.topProject)"), String(localized: "Clic : filtrer sur ce jour")]
+                : [String(localized: "Aucun appel")],
             width: 176
         )
     }
@@ -457,7 +463,7 @@ struct SessionScatter: View {
         .chartXAxis {
             AxisMarks(values: [1, 10, 100, 1_000, 10_000].filter { $0 <= maxCalls * 1.3 }) { v in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(.primary.opacity(0.08))
-                AxisValueLabel { if let d = v.as(Double.self) { Text(Fmt.count(Int(d), "appel")).font(.system(size: 8.5)) } }
+                AxisValueLabel { if let d = v.as(Double.self) { Text(Fmt.calls(Int(d))).font(.system(size: 8.5)) } }
             }
         }
         .chartYAxis {
@@ -496,14 +502,14 @@ struct SessionScatter: View {
             title: Fmt.prompt(s.firstPrompt),
             rows: [
                 .init(color: UsagePalette.color(s.family, scheme), label: "\(s.project) · \(s.family)", value: Fmt.money(s.cost)),
-                .init(label: "Appels", value: "\(s.calls)"),
-                .init(label: "Coût par appel", value: Fmt.money(s.costPerCall)),
-                .init(label: "Pic de contexte", value: Fmt.tokens(s.peakContext)),
-                .init(label: "Durée", value: Fmt.duration(s.duration)),
-                .init(label: "Subagents", value: Fmt.percent(s.cost > 0 ? s.subCost / s.cost : 0)),
+                .init(label: String(localized: "Appels"), value: "\(s.calls)"),
+                .init(label: String(localized: "Coût par appel"), value: Fmt.money(s.costPerCall)),
+                .init(label: String(localized: "Pic de contexte"), value: Fmt.tokens(s.peakContext)),
+                .init(label: String(localized: "Durée"), value: Fmt.duration(s.duration)),
+                .init(label: String(localized: "Subagents"), value: Fmt.percent(s.cost > 0 ? s.subCost / s.cost : 0)),
             ],
-            footer: ["\(s.started.formatted(.dateTime.weekday().day().month().hour().minute()))\(s.human ? "" : " · auto")",
-                     "Clic : copie claude --resume"],
+            footer: ["\(s.started.formatted(.dateTime.weekday().day().month().hour().minute()))\(s.human ? "" : " · " + String(localized: "auto"))",
+                     String(localized: "Clic : copie claude --resume")],
             width: 230
         )
     }
@@ -566,15 +572,15 @@ struct CostPerCallChart: View {
     private func tooltip(_ b: UsageBucket) -> some View {
         var footer: [String] = []
         if let id = b.topSession, let s = report.allSessions.first(where: { $0.id == id }) {
-            footer = ["Plus chère : \(Fmt.money(b.topSessionCost)) · \(s.project)", Fmt.prompt(s.firstPrompt, limit: 60)]
+            footer = [String(localized: "Plus chère : \(Fmt.money(b.topSessionCost)) · \(s.project)"), Fmt.prompt(s.firstPrompt, limit: 60)]
         }
         return ChartTooltip(
             title: Fmt.span(b.start, b.end),
-            rows: b.sessions == 0 ? [.init(label: "Aucune session", value: "")] : [
-                .init(color: Theme.accent, label: "Médiane", value: Fmt.money(b.costPerCallMedian)),
-                .init(color: Theme.accent.opacity(0.55), label: "90e centile", value: Fmt.money(b.costPerCallP90), dashed: true),
-                .init(label: "Sessions", value: "\(b.sessions)"),
-                .init(label: "Appels", value: "\(b.calls)"),
+            rows: b.sessions == 0 ? [.init(label: String(localized: "Aucune session"), value: "")] : [
+                .init(color: Theme.accent, label: String(localized: "Médiane"), value: Fmt.money(b.costPerCallMedian)),
+                .init(color: Theme.accent.opacity(0.55), label: String(localized: "90e centile"), value: Fmt.money(b.costPerCallP90), dashed: true),
+                .init(label: String(localized: "Sessions"), value: "\(b.sessions)"),
+                .init(label: String(localized: "Appels"), value: "\(b.calls)"),
             ],
             footer: footer,
             width: 210
@@ -620,10 +626,10 @@ struct TokenKindChart: View {
         ChartTooltip(
             title: Fmt.span(b.start, b.end),
             rows: TokenKind.allCases.reversed().map { k in
-                .init(color: UsagePalette.kind(k, scheme), label: "\(k.rawValue)  \(Fmt.tokens(b.tokensByKind[k] ?? 0))",
+                .init(color: UsagePalette.kind(k, scheme), label: "\(k.label)  \(Fmt.tokens(b.tokensByKind[k] ?? 0))",
                       value: Fmt.money(b.costByKind[k] ?? 0))
             },
-            footer: ["Total \(Fmt.money(b.cost)) · \(Fmt.count(b.calls, "appel"))"],
+            footer: [String(localized: "Total \(Fmt.money(b.cost)) · \(Fmt.calls(b.calls))")],
             width: 200
         )
     }
@@ -638,7 +644,7 @@ struct TokenKindLegend: View {
             ForEach(TokenKind.allCases, id: \.self) { k in
                 HStack(spacing: 4) {
                     RoundedRectangle(cornerRadius: 2).fill(UsagePalette.kind(k, scheme)).frame(width: 8, height: 8)
-                    Text(k.rawValue).fixedSize()
+                    Text(k.label).fixedSize()
                     Text(Fmt.percent((report.costByKind[k] ?? 0) / max(report.cost, 0.0001))).foregroundStyle(.secondary).monospacedDigit().fixedSize()
                 }
             }
@@ -688,12 +694,12 @@ struct CacheSavingsChart: View {
         ChartTooltip(
             title: Fmt.span(b.start, b.end),
             rows: [
-                .init(color: Theme.accent, label: "Évité (cache lu)", value: Fmt.money(b.cacheSaved)),
-                .init(label: "Surcoût des écritures", value: "−" + Fmt.money(b.cachePremium)),
-                .init(label: "Net", value: Fmt.signedMoney(b.cacheNet)),
-                .init(label: "Taux de cache", value: Fmt.percent(b.cacheShare)),
+                .init(color: Theme.accent, label: String(localized: "Évité (cache lu)"), value: Fmt.money(b.cacheSaved)),
+                .init(label: String(localized: "Surcoût des écritures"), value: "−" + Fmt.money(b.cachePremium)),
+                .init(label: String(localized: "Net"), value: Fmt.signedMoney(b.cacheNet)),
+                .init(label: String(localized: "Taux de cache"), value: Fmt.percent(b.cacheShare)),
             ],
-            footer: ["Sans cache, la tranche aurait coûté \(Fmt.money(b.cost + b.cacheNet))"],
+            footer: [String(localized: "Sans cache, la tranche aurait coûté \(Fmt.money(b.cost + b.cacheNet))")],
             width: 210
         )
     }
@@ -724,11 +730,11 @@ struct CacheShareChart: View {
                                 overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         if hover.showsTooltip {
                             ChartTooltip(title: Fmt.span(b.start, b.end), rows: [
-                                .init(color: Theme.accent, label: "Taux de cache", value: Fmt.percent(b.cacheShare)),
-                                .init(label: "Cache lu", value: Fmt.tokens(b.tokensByKind[.cacheRead] ?? 0)),
-                                .init(label: "Cache écrit", value: Fmt.tokens(b.tokensByKind[.cacheWrite] ?? 0)),
-                                .init(label: "Entrée hors cache", value: Fmt.tokens(b.tokensByKind[.input] ?? 0)),
-                            ], footer: ["Un taux bas = du contexte réécrit (TTL expiré, /clear, nouveau projet)"], width: 210)
+                                .init(color: Theme.accent, label: String(localized: "Taux de cache"), value: Fmt.percent(b.cacheShare)),
+                                .init(label: TokenKind.cacheRead.label, value: Fmt.tokens(b.tokensByKind[.cacheRead] ?? 0)),
+                                .init(label: TokenKind.cacheWrite.label, value: Fmt.tokens(b.tokensByKind[.cacheWrite] ?? 0)),
+                                .init(label: String(localized: "Entrée hors cache"), value: Fmt.tokens(b.tokensByKind[.input] ?? 0)),
+                            ], footer: [String(localized: "Un taux bas = du contexte réécrit (TTL expiré, /clear, nouveau projet)")], width: 210)
                         }
                     }
             }
@@ -789,10 +795,10 @@ struct MainSubChart: View {
                 HoverTooltipOverlay(location: hovered == nil ? nil : hoverPoint, size: geo.size, width: 200) {
                     if let p = projects.first(where: { $0.name == hovered }) {
                         ChartTooltip(title: p.name, rows: [
-                            .init(color: .primary.opacity(0.45), label: "Thread principal · \(Fmt.count(p.mainCalls, "appel"))", value: Fmt.money(p.mainCost)),
-                            .init(color: Theme.accent, label: "Subagents · \(Fmt.count(p.subCalls, "appel"))", value: Fmt.money(p.subCost)),
-                            .init(label: "Part des subagents", value: Fmt.percent(p.cost > 0 ? p.subCost / p.cost : 0)),
-                        ], footer: p.name == UsageStore.otherProjects ? [] : ["Clic : filtrer sur ce projet"], width: 200)
+                            .init(color: .primary.opacity(0.45), label: String(localized: "Thread principal · \(Fmt.calls(p.mainCalls))"), value: Fmt.money(p.mainCost)),
+                            .init(color: Theme.accent, label: String(localized: "Subagents · \(Fmt.calls(p.subCalls))"), value: Fmt.money(p.subCost)),
+                            .init(label: String(localized: "Part des subagents"), value: Fmt.percent(p.cost > 0 ? p.subCost / p.cost : 0)),
+                        ], footer: p.name == UsageStore.otherProjects ? [] : [String(localized: "Clic : filtrer sur ce projet")], width: 200)
                     }
                 }
             }

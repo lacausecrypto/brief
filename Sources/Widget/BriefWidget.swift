@@ -16,7 +16,8 @@ struct BriefEntry: TimelineEntry {
 
 struct BriefProvider: TimelineProvider {
     func placeholder(in context: Context) -> BriefEntry {
-        BriefEntry(date: .now, items: [.init(id: 0, text: "Refonds la page Réglages, soit rigoureux.", project: "atlas")], favorites: true, error: nil)
+        BriefEntry(date: .now, items: [.init(id: 0, text: String(localized: "Refonds la page Réglages, soit rigoureux."), project: "atlas")],
+                   favorites: true, error: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (BriefEntry) -> Void) { completion(load()) }
@@ -55,7 +56,7 @@ struct BriefWidgetView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 5) {
                 Image(systemName: entry.favorites ? "star.fill" : "sparkles").foregroundStyle(accent)
-                Text(entry.favorites ? "Favoris" : "Récents")
+                entry.favorites ? Text("Favoris") : Text("Récents")
                 Spacer()
                 Link(destination: BriefShared.openURL) {
                     Image(systemName: "plus.circle.fill").foregroundStyle(accent)
@@ -94,7 +95,7 @@ struct BriefWidgetView: View {
 struct BriefWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "BriefWidget", provider: BriefProvider()) { BriefWidgetView(entry: $0) }
-            .configurationDisplayName("Brief")
+            .configurationDisplayName(Text(verbatim: "Brief"))
             .description("Tes prompts favoris, copiés en un clic.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }

@@ -11,7 +11,7 @@ enum EditMenu {
             item.keyEquivalentModifierMask = mods
             edit.addItem(item)
         }
-        add(String(localized: "Annuler"), "undo:", "z")
+        add(String(localized: "menu.undo", defaultValue: "Annuler", comment: "Menu Édition : annuler la dernière action (≠ bouton Annuler)"), "undo:", "z")
         add(String(localized: "Rétablir"), "redo:", "z", [.command, .shift])
         edit.addItem(.separator())
         add(String(localized: "Couper"), "cut:", "x")

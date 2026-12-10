@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             model = AppModel(store: try PromptStore(url: try BriefShared.databaseURL()))
         } catch {
-            fatalAlert("Base de prompts inaccessible", error)
+            fatalAlert(String(localized: "Base de prompts inaccessible"), error)
         }
         panel = PanelController(model: model)
         hotKey = HotKey { [weak self] in self?.panel.toggle() }
@@ -97,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if !UserDefaults.standard.bool(forKey: "didFirstLaunch") {
             UserDefaults.standard.set(true, forKey: "didFirstLaunch")
-            do { try LoginItem.set(true) } catch { model.flash("Ouverture à la connexion : \(error.localizedDescription)") }
+            do { try LoginItem.set(true) } catch { model.flash(String(localized: "Ouverture à la connexion : \(error.localizedDescription)")) }
             Task { await model.importHistory() }
         }
     }
@@ -110,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
                     .first { $0.name == "id" }?.value.flatMap(Int64.init)
                 guard let id, let record = try? model.store.record(id: id) else {
-                    model.flash("Prompt introuvable")
+                    model.flash(String(localized: "Prompt introuvable"))
                     panel.show()
                     continue
                 }
@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "open":
                 panel.show()
             default:
-                model.flash("Lien inconnu : \(url.absoluteString)")
+                model.flash(String(localized: "Lien inconnu : \(url.absoluteString)"))
                 panel.show()
             }
         }
@@ -138,19 +138,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let open = item("Ouvrir Brief", #selector(openPanel))
+        let open = item(String(localized: "Ouvrir Brief"), #selector(openPanel))
         open.toolTip = hotKey.combo?.label
         menu.addItem(open)
-        menu.addItem(item("Bibliothèque", #selector(openLibrary)))
+        menu.addItem(item(String(localized: "Bibliothèque"), #selector(openLibrary)))
         menu.addItem(.separator())
 
-        menu.addItem(submenu("Modèle", BriefModel.allCases.map { m in
+        menu.addItem(submenu(String(localized: "Modèle"), BriefModel.allCases.map { m in
             let i = item(m.label, #selector(pickModel(_:)))
             i.representedObject = m.rawValue
             i.state = model.model == m ? .on : .off
             return i
         }))
-        menu.addItem(submenu("Raccourci", HotKey.presets.map { c in
+        menu.addItem(submenu(String(localized: "Raccourci"), HotKey.presets.map { c in
             let i = item(c.label, #selector(pickHotKey(_:)))
             i.representedObject = c.id
             i.state = hotKey.combo == c ? .on : .off
@@ -159,15 +159,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let prompt = item(String(localized: "Prompt système…"), #selector(openSystemPrompt))
         if SystemPrompt.isCustomized(.current) { prompt.state = .mixed }
         menu.addItem(prompt)
-        let login = item("Lancer à l'ouverture de session", #selector(toggleLogin))
+        let login = item(String(localized: "Lancer à l'ouverture de session"), #selector(toggleLogin))
         login.state = LoginItem.isEnabled ? .on : .off
         menu.addItem(login)
-        let paste = item(Paster.isTrusted ? "Collage direct autorisé" : "Autoriser le collage direct (⌥↩)…", #selector(requestPaste))
+        let paste = item(Paster.isTrusted ? String(localized: "Collage direct autorisé") : String(localized: "Autoriser le collage direct (⌥↩)…"),
+                         #selector(requestPaste))
         paste.isEnabled = !Paster.isTrusted
         menu.addItem(paste)
-        menu.addItem(item("Importer l'historique Claude Code", #selector(importHistory)))
+        menu.addItem(item(String(localized: "Importer l'historique Claude Code"), #selector(importHistory)))
         menu.addItem(.separator())
-        menu.addItem(item("Quitter Brief", #selector(quit), key: "q"))
+        menu.addItem(item(String(localized: "Quitter Brief"), #selector(quit), key: "q"))
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
@@ -195,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc private func pickHotKey(_ sender: NSMenuItem) { registerHotKey(id: sender.representedObject as! String) }
     @objc private func toggleLogin() {
-        do { try LoginItem.set(!LoginItem.isEnabled) } catch { alert("Lancement à l'ouverture de session", error) }
+        do { try LoginItem.set(!LoginItem.isEnabled) } catch { alert(String(localized: "Lancement à l'ouverture de session"), error) }
     }
     @objc private func requestPaste() { Paster.requestTrust() }
     @objc private func importHistory() {
@@ -209,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             try hotKey.register(combo)
             UserDefaults.standard.set(combo.id, forKey: "hotkey")
-        } catch { alert("Raccourci indisponible", error) }
+        } catch { alert(String(localized: "Raccourci indisponible"), error) }
     }
 
     private func alert(_ title: String, _ error: Error) {

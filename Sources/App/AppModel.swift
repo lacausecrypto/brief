@@ -112,7 +112,7 @@ final class AppModel {
             }
             didChangeLibrary()
         } catch is CancellationError {
-            withAnimation(.snappy) { phase = .failed("Annulé.") }
+            withAnimation(.snappy) { phase = .failed(String(localized: "Annulé.")) }
         } catch {
             withAnimation(.snappy) { phase = .failed(error.localizedDescription) }
         }
@@ -174,7 +174,7 @@ final class AppModel {
             try store.setFavorite(id: id, value)
             if id == currentID { currentFavorite = value }
             didChangeLibrary()
-            flash(value ? "Ajouté aux favoris" : "Retiré des favoris")
+            flash(value ? String(localized: "Ajouté aux favoris") : String(localized: "Retiré des favoris"))
         } catch { flash(error.localizedDescription) }
     }
 
@@ -252,13 +252,13 @@ final class AppModel {
     }
 
     func importHistory() async {
-        flash("Import des transcripts…")
+        flash(String(localized: "Import des transcripts…"))
         do {
             let prompts = try await Task.detached(priority: .userInitiated) { try TranscriptImporter.scan() }.value
             let added = try store.importPrompts(prompts)
             didChangeLibrary()
-            flash("\(added) prompts importés (\(prompts.count) trouvés)")
-        } catch { flash("Import impossible : \(error.localizedDescription)") }
+            flash(String(localized: "\(added) prompts importés (\(prompts.count) trouvés)"))
+        } catch { flash(String(localized: "Import impossible : \(error.localizedDescription)")) }
     }
 
     // MARK: Utilitaires
@@ -266,7 +266,7 @@ final class AppModel {
     func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-        flash("Copié")
+        flash(String(localized: "Copié"))
     }
 
     func flash(_ message: String) {

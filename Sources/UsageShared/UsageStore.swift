@@ -19,8 +19,19 @@ enum UsageShared {
 
 // MARK: Modèle du rapport
 
+/// `rawValue` stocké dans les réglages partagés (`usage.period`) : ne jamais le changer, afficher `label`.
 enum UsagePeriod: String, CaseIterable, Sendable {
     case day = "24 h", week = "7 j", month = "30 j", quarter = "90 j", half = "180 j"
+
+    var label: String {
+        switch self {
+        case .day: String(localized: "24 h")
+        case .week: String(localized: "7 j")
+        case .month: String(localized: "30 j")
+        case .quarter: String(localized: "90 j")
+        case .half: String(localized: "180 j")
+        }
+    }
 
     var days: Int {
         switch self {
@@ -49,13 +60,31 @@ enum UsagePeriod: String, CaseIterable, Sendable {
     var bucketCount: Int { days * 24 / bucketHours }
 }
 
+/// `rawValue` stocké dans les réglages partagés (`usage.scope`) : ne jamais le changer, afficher `label`.
 enum UsageScope: String, CaseIterable, Sendable {
     case all = "Tout", human = "Humain"
+
+    var label: String {
+        switch self {
+        case .all: String(localized: "Tout")
+        case .human: String(localized: "Humain")
+        }
+    }
 }
 
 /// Types de tokens, dans l'ordre où ils se lisent : ce qui est relu, écrit, envoyé, produit.
+/// `rawValue` : clé interne des séries et du diagramme de flux ; `label` : texte affiché.
 enum TokenKind: String, CaseIterable, Sendable {
     case cacheRead = "Cache lu", cacheWrite = "Cache écrit", input = "Entrée", output = "Sortie"
+
+    var label: String {
+        switch self {
+        case .cacheRead: String(localized: "Cache lu")
+        case .cacheWrite: String(localized: "Cache écrit")
+        case .input: String(localized: "Entrée")
+        case .output: String(localized: "Sortie")
+        }
+    }
 }
 
 /// Filtre croisé de la fenêtre Analyse : un projet, une famille de modèle, un jour (cumulables).
@@ -215,7 +244,7 @@ struct UsageReport: Sendable {
     var seriesStart: Date { buckets.first?.start ?? now }
     var seriesEnd: Date { buckets.last?.end ?? now }
     /// Libellé de la plage affichée : la période, ou le jour filtré.
-    var rangeLabel: String { filter.day.map { $0.formatted(.dateTime.weekday(.wide).day().month(.wide)) } ?? period.rawValue }
+    var rangeLabel: String { filter.day.map { $0.formatted(.dateTime.weekday(.wide).day().month(.wide)) } ?? period.label }
 
     func bucket(at date: Date) -> UsageBucket? { buckets.last { $0.start <= date && date < $0.end } }
 }
@@ -661,7 +690,7 @@ final class UsageStore {
                 started: min(m?.started.map(Date.init(timeIntervalSince1970:)) ?? first, first),
                 ended: Date(timeIntervalSince1970: Double(s.last + 1) * 3600),
                 cost: s.cost, calls: s.calls, peakContext: s.peak, human: m?.human ?? true,
-                family: s.byFamily.max { $0.value < $1.value }?.key ?? "Autres", subCost: s.subCost
+                family: s.byFamily.max { $0.value < $1.value }?.key ?? Self.otherModels, subCost: s.subCost
             )
         }
         .sorted { $0.cost > $1.cost }
@@ -669,7 +698,9 @@ final class UsageStore {
     }
 
     /// Libellé du regroupement de la longue traîne des projets (non filtrable).
-    static let otherProjects = "autres"
+    static let otherProjects = String(localized: "autres", comment: "Projets regroupés au-delà des 5 premiers")
+    /// Famille des modèles inconnus ; sert aussi de clé de série (couleur neutre).
+    static let otherModels = String(localized: "Autres", comment: "Famille de modèles non reconnue")
 
     private static func familySavings(model: String, cacheReadCost: Double) -> Double {
         guard cacheReadCost > 0, let factor = UsagePricing.cacheReadSavingsFactor(model: model) else { return 0 }
@@ -732,17 +763,18 @@ final class UsageStore {
     /// Série d'un modèle : sa famille. La couleur suit l'entité, et une nouvelle version ne repeint rien.
     static func family(_ id: String) -> String {
         let parts = id.split(separator: "-")
-        guard parts.count >= 2, parts[0] == "claude" else { return "Autres" }
+        guard parts.count >= 2, parts[0] == "claude" else { return otherModels }
         switch parts[1] {
         case "opus": return "Opus"
         case "fable", "mythos": return "Fable"
         case "sonnet": return "Sonnet"
         case "haiku": return "Haiku"
-        default: return "Autres"
+        default: return otherModels
         }
     }
 
-    static func projectLabel(_ project: String) -> String { project.isEmpty ? "hors projet" : project }
+    static func projectLabel(_ project: String) -> String { project.isEmpty ? noProject : project }
+    static let noProject = String(localized: "hors projet", comment: "Session lancée hors d'un dossier de projet")
 }
 
 extension JSONDecoder {

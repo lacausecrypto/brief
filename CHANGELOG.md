@@ -1,5 +1,13 @@
 # Changelog
 
+## Brief 0.3.0 · Usage Claude 0.2.0 · 2026-12-10
+
+- **Français et anglais** : les deux apps, leurs menus et leurs widgets suivent la langue du Mac (anglais pour toute autre langue). Nombres et dates selon la locale.
+- **Prompt système modifiable** (Brief → Prompt système…) : une version par langue, « Rétablir le défaut » ; le format de sortie reste fixe.
+- **Coller dans les champs** : ⌘V, ⌘C, ⌘X, ⌘A, ⌘Z fonctionnent dans le champ d'idée et la recherche (menu Édition invisible).
+- **Licence MIT.**
+- GIF de démo refait avec l'interface en anglais ; `scripts/demo-data.ts --lang en|fr`.
+
 ## Publication · 2026-12-10
 
 - **Signature hors du dépôt** : Team ID et préfixe de bundle dans `Config/Local.xcconfig` (ignoré par git, modèle `Local.xcconfig.example`) ; les App Groups sont dérivés au build et lus dans l'Info.plist.

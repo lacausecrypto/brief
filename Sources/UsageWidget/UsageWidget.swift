@@ -55,7 +55,7 @@ struct UsageWidgetView: View {
 struct UsageWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: UsageSettings.widgetKind, provider: UsageProvider()) { UsageWidgetView(entry: $0) }
-            .configurationDisplayName("Usage Claude")
+            .configurationDisplayName(Text(verbatim: "Usage Claude"))
             .description("Où partent tes tokens : coût, modèles, projets, contexte par appel.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
     }

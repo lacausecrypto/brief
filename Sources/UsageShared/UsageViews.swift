@@ -33,7 +33,7 @@ struct SetUsagePeriodIntent: AppIntent {
     init(_ p: UsagePeriod) { period = p.rawValue }
 
     func perform() async throws -> some IntentResult {
-        guard let p = UsagePeriod(rawValue: period) else { throw StoreError.sqlite("période inconnue : \(period)") }
+        guard let p = UsagePeriod(rawValue: period) else { throw StoreError.sqlite(String(localized: "période inconnue : \(period)")) }
         UsageSettings.period = p
         return .result()
     }
@@ -54,7 +54,7 @@ struct ToggleUsageScopeIntent: AppIntent {
 
 enum UsagePalette {
     /// Ordre fixe des séries : la couleur suit la famille, jamais son rang.
-    static let order = ["Opus", "Fable", "Sonnet", "Haiku", "Autres"]
+    static let order = ["Opus", "Fable", "Sonnet", "Haiku", UsageStore.otherModels]
 
     static func color(_ family: String, _ scheme: ColorScheme) -> Color {
         let dark = scheme == .dark
@@ -95,47 +95,52 @@ extension Color {
 
 // MARK: Formats
 
+/// Formats de la locale courante (séparateurs, %), textes via le catalogue. Les coûts restent en dollars :
+/// c'est l'équivalent au tarif de l'API, quelle que soit la monnaie de l'utilisateur.
 enum Fmt {
-    private static let fr = Locale(identifier: "fr_BE")
-
-    /// « 1 appel », « 2 appels », « 0 appel » (règle française : pluriel à partir de 2).
-    static func count<N: BinaryInteger>(_ n: N, _ word: String) -> String {
-        "\(n) \(word)\(n > 1 ? "s" : "")"
-    }
+    static func calls(_ n: Int) -> String { String(localized: "\(n) appels") }
+    static func sessions(_ n: Int) -> String { String(localized: "\(n) sessions") }
+    static func projects(_ n: Int) -> String { String(localized: "\(n) projets") }
 
     static func money(_ x: Double) -> String {
-        if x == 0 { return "0\u{202F}$" }
-        let m = abs(x)
-        let digits = m >= 100 ? 0 : m >= 10 ? 1 : 2
-        return x.formatted(.number.precision(.fractionLength(digits)).locale(fr)) + "\u{202F}$"
+        if x < 0 { return "−" + money(-x) }
+        let digits = x == 0 || x >= 100 ? 0 : x >= 10 ? 1 : 2
+        let amount = x.formatted(.number.precision(.fractionLength(digits)))
+        return String(localized: "\(amount)\u{202F}$", comment: "Montant en dollars US ; la place du symbole suit la langue")
     }
 
     static func tokens(_ x: Double) -> String {
         switch x {
-        case 1e9...: (x / 1e9).formatted(.number.precision(.fractionLength(1)).locale(fr)) + "\u{202F}G"
-        case 1e6...: (x / 1e6).formatted(.number.precision(.fractionLength(x >= 1e8 ? 0 : 1)).locale(fr)) + "\u{202F}M"
-        case 1e3...: (x / 1e3).formatted(.number.precision(.fractionLength(0)).locale(fr)) + "k"
-        default: x.formatted(.number.precision(.fractionLength(0)).locale(fr))
+        case 1e9...: (x / 1e9).formatted(.number.precision(.fractionLength(1))) + "\u{202F}G"
+        case 1e6...: (x / 1e6).formatted(.number.precision(.fractionLength(x >= 1e8 ? 0 : 1))) + "\u{202F}M"
+        case 1e3...: (x / 1e3).formatted(.number.precision(.fractionLength(0))) + "k"
+        default: x.formatted(.number.precision(.fractionLength(0)))
         }
     }
 
     static func percent(_ x: Double) -> String {
-        (x * 100).formatted(.number.precision(.fractionLength(0)).locale(fr)) + "\u{202F}%"
+        x.formatted(.percent.precision(.fractionLength(0)))
     }
 
     /// Variation vers la période précédente : flèche + pourcentage (jamais la couleur seule).
     static func delta(_ now: Double, _ before: Double?) -> String {
-        guard let before else { return "historique court" }
-        guard before > 0.005 else { return now > 0 ? "nouveau" : "–" }
+        guard let before else { return String(localized: "historique court") }
+        guard before > 0.005 else { return now > 0 ? String(localized: "nouveau") : "–" }
         let r = now / before - 1
         let arrow = r > 0.02 ? "↑" : r < -0.02 ? "↓" : "→"
-        return arrow + " " + (abs(r) * 100).formatted(.number.precision(.fractionLength(0)).locale(fr)) + "\u{202F}%"
+        return arrow + " " + percent(abs(r))
     }
 
     static func age(_ date: Date?, now: Date) -> String {
-        guard let date else { return "jamais scanné" }
+        guard let date else { return String(localized: "jamais scanné") }
         let m = Int(now.timeIntervalSince(date) / 60)
-        return m < 1 ? "à l'instant" : m < 60 ? "il y a \(m) min" : "il y a \(m / 60) h"
+        return m < 1 ? String(localized: "à l'instant") : m < 60 ? String(localized: "il y a \(m) min") : String(localized: "il y a \(m / 60) h")
+    }
+
+    /// Jours de la semaine du lundi au dimanche (ordre des tableaux du rapport), dans la langue de l'app.
+    static func weekdays(_ style: KeyPath<Calendar, [String]>) -> [String] {
+        let symbols = Calendar.current[keyPath: style] // dimanche en premier
+        return Array(symbols[1...] + symbols[..<1])
     }
 }
 
@@ -151,7 +156,7 @@ extension View {
 // MARK: Briques
 
 struct ModuleTitle: View {
-    let text: String
+    let text: LocalizedStringKey
     var trailing: String = ""
     var body: some View {
         HStack {
@@ -178,7 +183,7 @@ struct UsageHeader: View {
                 HStack(spacing: 1) {
                     ForEach(UsagePeriod.allCases, id: \.self) { p in
                         Button(intent: SetUsagePeriodIntent(p)) {
-                            Text(p.rawValue.replacingOccurrences(of: " ", with: "\u{2009}"))
+                            Text(p.label.replacingOccurrences(of: " ", with: "\u{2009}"))
                                 .font(.system(size: 10, weight: p == report.period ? .semibold : .regular))
                                 .foregroundStyle(p == report.period ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                                 .fixedSize()
@@ -191,7 +196,7 @@ struct UsageHeader: View {
                 Button(intent: ToggleUsageScopeIntent()) {
                     HStack(spacing: 3) {
                         Image(systemName: report.scope == .human ? "person.fill" : "person.2.fill")
-                        Text(report.scope.rawValue)
+                        Text(report.scope.label)
                     }
                     .fixedSize()
                     .font(.system(size: 10, weight: .medium))
@@ -206,7 +211,7 @@ struct UsageHeader: View {
 }
 
 struct KPI: View {
-    let label: String
+    let label: LocalizedStringKey
     let value: String
     var detail: String = ""
 
@@ -227,11 +232,11 @@ struct KPIRow: View {
     let report: UsageReport
     var body: some View {
         HStack(spacing: 8) {
-            KPI(label: "Coût \(report.period.rawValue)", value: Fmt.money(report.cost), detail: Fmt.delta(report.cost, report.previousCost))
-            KPI(label: "Contexte / appel", value: Fmt.tokens(report.avgContext), detail: "pic \(Fmt.tokens(report.peakContext))")
-            KPI(label: "Cache lu", value: Fmt.percent(report.cacheShare), detail: "\(Fmt.tokens(report.totalTokens)) tokens")
-            KPI(label: "Appels", value: report.calls.formatted(.number.locale(Locale(identifier: "fr_BE"))),
-                detail: "\((report.calls - report.mainCalls).formatted(.number.locale(Locale(identifier: "fr_BE")))) agents")
+            KPI(label: "Coût \(report.period.label)", value: Fmt.money(report.cost), detail: Fmt.delta(report.cost, report.previousCost))
+            KPI(label: "Contexte / appel", value: Fmt.tokens(report.avgContext), detail: String(localized: "pic \(Fmt.tokens(report.peakContext))"))
+            KPI(label: "Cache lu", value: Fmt.percent(report.cacheShare), detail: String(localized: "\(Fmt.tokens(report.totalTokens)) tokens"))
+            KPI(label: "Appels", value: report.calls.formatted(.number),
+                detail: String(localized: "\((report.calls - report.mainCalls).formatted(.number)) agents"))
         }
     }
 }
@@ -254,7 +259,7 @@ struct ModelLegend: View {
                 }
                 .contentShape(.rect)
                 .onTapGesture { onSelect?(m) }
-                .help(onSelect == nil ? "" : "Filtrer sur \(m)")
+                .help(onSelect == nil ? "" : String(localized: "Filtrer sur \(m)"))
             }
             Spacer(minLength: 0)
         }
@@ -313,8 +318,9 @@ struct BucketTooltip: View {
             rows: UsagePalette.sorted(Array(b.costByModel.keys)).filter { (b.costByModel[$0] ?? 0) > 0.005 }.map { m in
                 .init(color: UsagePalette.color(m, scheme), label: m, value: Fmt.money(b.costByModel[m] ?? 0))
             },
-            footer: b.calls == 0 ? ["Aucun appel"] : ["\(Fmt.count(b.calls, "appel")) · ctx moyen \(Fmt.tokens(b.avgContext))",
-                                                     "Cache : \(Fmt.signedMoney(b.cacheNet)) évités"],
+            footer: b.calls == 0 ? [String(localized: "Aucun appel")]
+                : [String(localized: "\(Fmt.calls(b.calls)) · ctx moyen \(Fmt.tokens(b.avgContext))"),
+                   String(localized: "Cache : \(Fmt.signedMoney(b.cacheNet)) évités")],
             width: 190
         )
     }
@@ -346,11 +352,11 @@ struct ContextLineChart: View {
                     .annotation(position: .trailing, alignment: .top, spacing: 6,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         if hover.showsTooltip {
-                            ChartTooltip(title: Fmt.span(b.start, b.end), rows: b.mainCalls == 0 ? [.init(label: "Aucun appel principal", value: "")] : [
-                                .init(color: Theme.accent, label: "Moyenne / appel", value: Fmt.tokens(b.avgContext)),
-                                .init(label: "Pic", value: Fmt.tokens(b.contextMax)),
-                                .init(color: UsagePalette.warning, label: "Appels > 220k", value: "\(b.contextOver) / \(b.mainCalls)"),
-                            ], footer: ["Thread principal seulement ; handoff à 250k"])
+                            ChartTooltip(title: Fmt.span(b.start, b.end), rows: b.mainCalls == 0 ? [.init(label: String(localized: "Aucun appel principal"), value: "")] : [
+                                .init(color: Theme.accent, label: String(localized: "Moyenne / appel"), value: Fmt.tokens(b.avgContext)),
+                                .init(label: String(localized: "Pic"), value: Fmt.tokens(b.contextMax)),
+                                .init(color: UsagePalette.warning, label: String(localized: "Appels > 220k"), value: "\(b.contextOver) / \(b.mainCalls)"),
+                            ], footer: [String(localized: "Thread principal seulement ; handoff à 250k")])
                         }
                     }
             }
@@ -395,8 +401,8 @@ struct HeatmapView: View {
     let report: UsageReport
     var interactive = false
     @State private var hoverPoint: CGPoint?
-    private let days = ["L", "M", "M", "J", "V", "S", "D"]
-    private let dayNames = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+    private let days = Fmt.weekdays(\.veryShortStandaloneWeekdaySymbols)
+    private let dayNames = Fmt.weekdays(\.standaloneWeekdaySymbols)
 
     private static func cell(at p: CGPoint?, labelW: CGFloat, cw: CGFloat, ch: CGFloat) -> (d: Int, h: Int)? {
         guard let p, p.x >= labelW else { return nil }
@@ -436,10 +442,11 @@ struct HeatmapView: View {
                             if let c = cell {
                                 let v = report.heatmap[c.d][c.h]
                                 let dayTotal = report.heatmap[c.d].reduce(0, +)
-                                ChartTooltip(title: "\(dayNames[c.d]) · \(c.h) h – \(c.h + 1) h",
-                                             rows: [.init(color: Theme.accent, label: "Coût", value: Fmt.money(v)),
-                                                    .init(label: "Journée entière", value: Fmt.money(dayTotal))],
-                                             footer: v > 0 ? ["Projet principal : \(report.heatmapTop[c.d][c.h])"] : ["Aucun appel"],
+                                ChartTooltip(title: String(localized: "\(dayNames[c.d]) · \(c.h) h – \(c.h + 1) h"),
+                                             rows: [.init(color: Theme.accent, label: String(localized: "Coût"), value: Fmt.money(v)),
+                                                    .init(label: String(localized: "Journée entière"), value: Fmt.money(dayTotal))],
+                                             footer: v > 0 ? [String(localized: "Projet principal : \(report.heatmapTop[c.d][c.h])")]
+                                                 : [String(localized: "Aucun appel")],
                                              width: 170)
                             }
                         }
@@ -453,7 +460,7 @@ struct HeatmapView: View {
             }
             HStack(spacing: 0) {
                 ForEach([0, 6, 12, 18], id: \.self) { h in
-                    Text("\(h)h").font(.system(size: 7.5)).foregroundStyle(.tertiary).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: "\(h)h").font(.system(size: 7.5)).foregroundStyle(.tertiary).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(.leading, 9)
@@ -522,12 +529,12 @@ struct ProjectBars: View {
 
     private func tooltip(_ p: ProjectCost) -> some View {
         ChartTooltip(
-            title: "\(p.name) · \(Fmt.percent(p.cost / max(report.cost, 0.0001))) du total",
+            title: String(localized: "\(p.name) · \(Fmt.percent(p.cost / max(report.cost, 0.0001))) du total"),
             rows: UsagePalette.sorted(Array(p.costByModel.keys)).filter { (p.costByModel[$0] ?? 0) > 0.005 }.map { m in
                 .init(color: UsagePalette.color(m, scheme), label: m, value: Fmt.money(p.costByModel[m] ?? 0))
             },
-            footer: ["\(Fmt.count(p.sessions, "session")) · \(Fmt.count(p.mainCalls + p.subCalls, "appel")) · \(Fmt.percent(p.cost > 0 ? p.subCost / p.cost : 0)) subagents"]
-                + (p.name == UsageStore.otherProjects ? [] : ["Clic : filtrer sur ce projet"]),
+            footer: [String(localized: "\(Fmt.sessions(p.sessions)) · \(Fmt.calls(p.mainCalls + p.subCalls)) · \(Fmt.percent(p.cost > 0 ? p.subCost / p.cost : 0)) subagents")]
+                + (p.name == UsageStore.otherProjects ? [] : [String(localized: "Clic : filtrer sur ce projet")]),
             width: 200
         )
     }
@@ -672,8 +679,8 @@ struct FlowView: View {
             let lit = hovered == nil || hovered?.key == n.key || report.flows.contains { touches($0, hovered) && touches($0, n) }
             ctx.fill(Path(roundedRect: n.rect, cornerRadius: 2), with: .color(color.opacity(lit ? 1 : 0.3)))
             guard n.rect.height >= 7 else { continue }
-            let label = n.column == .model ? Text(n.key).font(.system(size: 9, weight: .semibold))
-                : Text("\(n.key)  \(Fmt.money(n.value))").font(.system(size: 9))
+            let label = n.column == .model ? Text(verbatim: n.key).font(.system(size: 9, weight: .semibold))
+                : Text(verbatim: "\(name(n))  \(Fmt.money(n.value))").font(.system(size: 9))
             let at: (CGPoint, UnitPoint) = switch n.column {
             case .project: (CGPoint(x: n.rect.minX - 4, y: n.rect.midY), .trailing)
             case .model, .kind: (CGPoint(x: n.rect.maxX + 4, y: n.rect.midY), .leading)
@@ -692,11 +699,16 @@ struct FlowView: View {
             }
         case .model:
             rows = TokenKind.allCases.reversed().map { k in
-                .init(color: UsagePalette.kind(k, scheme), label: k.rawValue, value: Fmt.money(fs.filter { $0.kind == k }.reduce(0) { $0 + $1.cost }))
+                .init(color: UsagePalette.kind(k, scheme), label: k.label, value: Fmt.money(fs.filter { $0.kind == k }.reduce(0) { $0 + $1.cost }))
             }
         }
-        let hint = n.column == .kind || n.key == UsageStore.otherProjects ? [] : ["Clic : filtrer sur \(n.key)"]
-        return ChartTooltip(title: "\(n.key) · \(Fmt.money(n.value)) · \(Fmt.percent(n.value / total))", rows: rows, footer: hint, width: 200)
+        let hint = n.column == .kind || n.key == UsageStore.otherProjects ? [] : [String(localized: "Clic : filtrer sur \(n.key)")]
+        return ChartTooltip(title: "\(name(n)) · \(Fmt.money(n.value)) · \(Fmt.percent(n.value / total))", rows: rows, footer: hint, width: 200)
+    }
+
+    /// Texte d'un nœud : les types de tokens ont une clé interne et un libellé traduit.
+    private func name(_ n: Node) -> String {
+        n.column == .kind ? TokenKind(rawValue: n.key)!.label : n.key
     }
 }
 
@@ -718,7 +730,7 @@ struct TodayRing: View {
                     .rotationEffect(.degrees(-90))
                     .padding(7)
             }
-            Text(ratio.formatted(.number.precision(.fractionLength(ratio < 10 ? 1 : 0)).locale(Locale(identifier: "fr_BE"))) + "×")
+            Text(verbatim: ratio.formatted(.number.precision(.fractionLength(ratio < 10 ? 1 : 0))) + "×")
                 .font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
         }
     }
@@ -749,8 +761,8 @@ struct QuotaBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if let w = quota.fiveHour, (w.resetsAt ?? .distantFuture) > now { gauge("5 h", w) }
-            if let w = quota.sevenDay, (w.resetsAt ?? .distantFuture) > now { gauge("7 j", w) }
+            if let w = quota.fiveHour, (w.resetsAt ?? .distantFuture) > now { gauge(String(localized: "5 h"), w) }
+            if let w = quota.sevenDay, (w.resetsAt ?? .distantFuture) > now { gauge(String(localized: "7 j"), w) }
         }
     }
 
@@ -758,7 +770,7 @@ struct QuotaBar: View {
         HStack(spacing: 4) {
             Text("Quota \(label)").foregroundStyle(.secondary)
             Gauge(value: min(w.usedPercentage, 100), in: 0...100) {}.gaugeStyle(.accessoryLinearCapacity).tint(Theme.accent).frame(width: 46)
-            Text(Fmt.percent(w.usedPercentage / 100)).monospacedDigit()
+            Text(verbatim: Fmt.percent(w.usedPercentage / 100)).monospacedDigit()
             if let r = w.resetsAt { Text("↻ \(r, format: .dateTime.hour().minute())").foregroundStyle(.tertiary) }
         }
         .font(.system(size: 9.5))
@@ -813,7 +825,7 @@ struct UsageMediumView: View {
             UsageHeader(report: report, showControls: showControls)
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
-                    KPI(label: "Coût \(report.period.rawValue)", value: Fmt.money(report.cost), detail: Fmt.delta(report.cost, report.previousCost))
+                    KPI(label: "Coût \(report.period.label)", value: Fmt.money(report.cost), detail: Fmt.delta(report.cost, report.previousCost))
                     KPI(label: "Contexte / appel", value: Fmt.tokens(report.avgContext))
                     KPI(label: "Cache lu", value: Fmt.percent(report.cacheShare))
                 }
@@ -843,7 +855,7 @@ struct UsageLargeView: View {
             .usageModule()
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    ModuleTitle(text: "Quand", trailing: "7 j")
+                    ModuleTitle(text: "Quand", trailing: String(localized: "7 j"))
                     HeatmapView(report: report).frame(height: 62)
                 }
                 .usageModule()
@@ -854,7 +866,7 @@ struct UsageLargeView: View {
                 .usageModule()
             }
             VStack(alignment: .leading, spacing: 2) {
-                ModuleTitle(text: "Contexte relu par appel", trailing: "seuils 220k · 250k handoff")
+                ModuleTitle(text: "Contexte relu par appel", trailing: String(localized: "seuils 220k · 250k handoff"))
                 ContextLineChart(report: report).frame(height: 34)
             }
             .usageModule()
@@ -888,13 +900,13 @@ struct UsageXLView: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
-                        ModuleTitle(text: "Pourquoi ça coûte", trailing: "projet → modèle → tokens")
+                        ModuleTitle(text: "Pourquoi ça coûte", trailing: String(localized: "projet → modèle → tokens"))
                         FlowView(report: report)
                     }
                     .usageModule()
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 4) {
-                            ModuleTitle(text: "Quand", trailing: "7 j")
+                            ModuleTitle(text: "Quand", trailing: String(localized: "7 j"))
                             HeatmapView(report: report)
                         }
                         .usageModule()

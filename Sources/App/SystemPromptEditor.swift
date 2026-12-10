@@ -40,7 +40,7 @@ struct SystemPromptEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Prompt système").font(.system(size: 15, weight: .semibold))
-                Text(language == .fr ? "Français" : "English")
+                Text(verbatim: language == .fr ? "Français" : "English")
                     .font(.system(size: 11, weight: .medium))
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(.quaternary, in: .capsule)

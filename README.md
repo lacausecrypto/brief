@@ -22,7 +22,7 @@ Deux apps de barre des menus indépendantes, chacune avec son widget de bureau, 
 - **Brief** : tu tapes une idée brute, Brief la réécrit en demande prête à coller (prompt, critères d'acceptation, questions à trancher) et garde tous tes prompts dans une bibliothèque locale.
 - **Usage Claude** : où partent tes tokens Claude Code, en équivalent API, avec une fenêtre d'analyse et un widget.
 
-Elles ne partagent ni processus, ni App Group, ni base : chacune s'installe, se lance et se quitte seule. L'interface est en français.
+Elles ne partagent ni processus, ni App Group, ni base : chacune s'installe, se lance et se quitte seule. L'interface est en français ou en anglais selon la langue du Mac (modifiable par app : Réglages Système → Général → Langue et région → Applications).
 
 ### Brief
 
@@ -38,7 +38,8 @@ Elles ne partagent ni processus, ni App Group, ni base : chacune s'installe, se 
 | `⌘N` | Nouvelle idée |
 | `Échap` | Annule la génération, sinon quitte la bibliothèque, sinon ferme |
 
-- **Optimisation** via le CLI `claude` déjà connecté sur ta machine : aucune clé API à fournir. Le prompt système, volontairement opinionated (style direct, vocabulaire opérationnel), est dans [`Sources/Core/Optimizer.swift`](Sources/Core/Optimizer.swift) ; tes favoris lui servent d'exemples.
+- **Optimisation** via le CLI `claude` déjà connecté sur ta machine : aucune clé API à fournir.
+- **Prompt système modifiable** : menu Brief → Prompt système…, une version par langue, « Rétablir le défaut » pour revenir à celle livrée. Le format de sortie (prompt, critères, questions) et jusqu'à 3 favoris comme exemples sont ajoutés automatiquement. Les défauts sont dans [`Sources/Core/Optimizer.swift`](Sources/Core/Optimizer.swift).
 - **Bibliothèque** : recherche plein texte (FTS5), filtres Tout · Favoris · Brief · Importés, tags `#mot` extraits du texte.
 - **Widget** (petit, moyen, grand) : favoris, sinon récents. Un clic copie le prompt.
 - **Import** : au premier lancement, Brief importe les prompts tapés à la main depuis `~/.claude/projects/**/*.jsonl` (sessions automatisées exclues, import idempotent).
@@ -129,13 +130,13 @@ Two independent macOS menu bar apps, each with its own desktop widget, for peopl
 - **Brief**: type a raw idea, Brief rewrites it into a ready-to-paste request (prompt, acceptance criteria, open questions) and keeps every prompt in a local library.
 - **Usage Claude**: where your Claude Code tokens go, priced at API rates, with an analysis window and a widget.
 
-They share no process, App Group or database: each one installs, launches and quits on its own. **The UI is in French.**
+They share no process, App Group or database: each one installs, launches and quits on its own. The UI follows your Mac's language, English or French (per-app override: System Settings → General → Language & Region → Applications).
 
 ### Brief
 
 | Key | Action |
 |---|---|
-| `⌃⌥Space` | Toggle the panel (configurable: Brief menu → Raccourci) |
+| `⌃⌥Space` | Toggle the panel (configurable: Brief menu → Shortcut) |
 | `⌘↩` | Optimize with Sonnet, streamed |
 | `⌥⌘↩` | Optimize with Haiku (fast) |
 | `↩` | Copy the result and close |
@@ -145,7 +146,8 @@ They share no process, App Group or database: each one installs, launches and qu
 | `⌘N` | New idea |
 | `Esc` | Cancel generation, else leave the library, else close |
 
-- **Optimization** runs through the `claude` CLI already signed in on your Mac: no API key to provide. The system prompt is deliberately opinionated (direct style, operational vocabulary, French by default) and lives in [`Sources/Core/Optimizer.swift`](Sources/Core/Optimizer.swift); your favorites are used as examples.
+- **Optimization** runs through the `claude` CLI already signed in on your Mac: no API key to provide.
+- **Editable system prompt**: Brief menu → System prompt…, one version per language, "Restore default" to go back to the shipped one. The output format (prompt, criteria, questions) and up to 3 favorites as examples are appended automatically. Defaults live in [`Sources/Core/Optimizer.swift`](Sources/Core/Optimizer.swift).
 - **Library**: full-text search (FTS5), All · Favorites · Brief · Imported filters, `#word` tags pulled from the text.
 - **Widget** (small, medium, large): favorites, else recent prompts. One click copies a prompt.
 - **Import**: on first launch, Brief imports the prompts you typed by hand from `~/.claude/projects/**/*.jsonl` (automated sessions skipped, idempotent).
@@ -246,4 +248,4 @@ scripts/              demo-data.ts (fake transcripts), make-icon.swift
 demo/                 Remotion project for docs/demo.gif
 ```
 
-Changelog: [CHANGELOG.md](CHANGELOG.md).
+Changelog: [CHANGELOG.md](CHANGELOG.md) · License: [MIT](LICENSE).

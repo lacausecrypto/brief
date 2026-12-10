@@ -7,7 +7,7 @@ enum StoreError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .appGroupUnavailable(let g): "Conteneur App Group indisponible : \(g)"
+        case .appGroupUnavailable(let g): String(localized: "Conteneur App Group indisponible : \(g)")
         case .sqlite(let m): "SQLite : \(m)"
         }
     }
@@ -22,7 +22,7 @@ final class SQLiteConnection {
     init(path: String, readOnly: Bool = false) throws {
         let flags = (readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE) | SQLITE_OPEN_FULLMUTEX
         guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK else {
-            let msg = db.map { String(cString: sqlite3_errmsg($0)) } ?? "ouverture impossible"
+            let msg = db.map { String(cString: sqlite3_errmsg($0)) } ?? String(localized: "ouverture impossible")
             sqlite3_close(db)
             throw StoreError.sqlite(msg)
         }

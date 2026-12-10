@@ -12,12 +12,15 @@ final class HotKey {
         let modifiers: UInt32
     }
 
-    static let presets: [Combo] = [
-        Combo(id: "ctrl-opt-space", label: "⌃⌥Espace", keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey)),
-        Combo(id: "opt-space", label: "⌥Espace", keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey)),
-        Combo(id: "shift-cmd-space", label: "⇧⌘Espace", keyCode: UInt32(kVK_Space), modifiers: UInt32(shiftKey | cmdKey)),
-        Combo(id: "ctrl-space", label: "⌃Espace", keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey)),
-    ]
+    static let presets: [Combo] = {
+        let space = String(localized: "Espace", comment: "Touche espace, après les symboles de modificateurs (⌃⌥)")
+        return [
+            Combo(id: "ctrl-opt-space", label: "⌃⌥" + space, keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey)),
+            Combo(id: "opt-space", label: "⌥" + space, keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey)),
+            Combo(id: "shift-cmd-space", label: "⇧⌘" + space, keyCode: UInt32(kVK_Space), modifiers: UInt32(shiftKey | cmdKey)),
+            Combo(id: "ctrl-space", label: "⌃" + space, keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey)),
+        ]
+    }()
 
     private(set) var combo: Combo?
     private var ref: EventHotKeyRef?
@@ -48,7 +51,7 @@ final class HotKey {
 struct HotKeyError: LocalizedError {
     let label: String
     let status: OSStatus
-    var errorDescription: String? { "Le raccourci \(label) est déjà pris par une autre app (OSStatus \(status))." }
+    var errorDescription: String? { String(localized: "Le raccourci \(label) est déjà pris par une autre app (OSStatus \(status)).") }
 }
 
 /// Colle dans l'app qui était au premier plan : ⌘V synthétique, permission Accessibilité requise.

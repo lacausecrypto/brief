@@ -130,7 +130,7 @@ struct ThinkingLines: View {
 }
 
 struct FoldBlock: View {
-    let title: String
+    let title: LocalizedStringKey
     let icon: String
     let items: [String]
     var startOpen = false
@@ -148,7 +148,7 @@ struct FoldBlock: View {
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                     Image(systemName: icon).foregroundStyle(Theme.accent)
                     Text(title)
-                    Text("\(items.count)").foregroundStyle(.tertiary)
+                    Text(verbatim: "\(items.count)").foregroundStyle(.tertiary)
                 }
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)
@@ -159,7 +159,7 @@ struct FoldBlock: View {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(items, id: \.self) { item in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("•").foregroundStyle(.tertiary)
+                            Text(verbatim: "•").foregroundStyle(.tertiary)
                             Text(item).textSelection(.enabled)
                         }
                     }
@@ -233,7 +233,7 @@ struct LibraryPane: View {
                                 .id(record.id)
                         }
                         if model.library.isEmpty {
-                            Text(model.query.isEmpty ? "Aucun prompt pour l'instant." : "Aucun résultat.")
+                            (model.query.isEmpty ? Text("Aucun prompt pour l'instant.") : Text("Aucun résultat."))
                                 .font(.system(size: 12)).foregroundStyle(.secondary).padding(.top, 24)
                         }
                     }
@@ -257,7 +257,7 @@ struct FilterBar: View {
                 Button {
                     withAnimation(Theme.spring) { selection = f }
                 } label: {
-                    Text(f.rawValue)
+                    Text(f.label)
                         .font(.system(size: 11.5, weight: selection == f ? .semibold : .regular))
                         .foregroundStyle(selection == f ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                         .frame(maxWidth: .infinity)
@@ -299,7 +299,7 @@ struct LibraryRow: View {
                             .background(Theme.accent.opacity(0.14), in: .capsule)
                             .foregroundStyle(Theme.accent)
                     }
-                    ForEach(record.tags.prefix(2), id: \.self) { Text("#\($0)") }
+                    ForEach(record.tags.prefix(2), id: \.self) { Text(verbatim: "#\($0)") }
                     Text(record.createdAt, format: .relative(presentation: .named))
                     if record.source == .brief && !record.optimized.isEmpty {
                         Image(systemName: "sparkles").foregroundStyle(Theme.accent)
@@ -326,7 +326,7 @@ struct LibraryRow: View {
         .help("Clic : copier · ↩ : copier la sélection")
     }
 
-    private func iconButton(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
+    private func iconButton(_ symbol: String, _ help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 11)).frame(width: 22, height: 22)
         }
@@ -343,7 +343,7 @@ struct HintsBar: View {
         HStack(spacing: 12) {
             ForEach(hints, id: \.0) { key, label in
                 HStack(spacing: 4) {
-                    Text(key).fontWeight(.semibold)
+                    Text(verbatim: key).fontWeight(.semibold)
                     Text(label)
                 }
             }
@@ -354,7 +354,7 @@ struct HintsBar: View {
         .contentTransition(.opacity)
     }
 
-    private var hints: [(String, String)] {
+    private var hints: [(String, LocalizedStringKey)] {
         if model.isBusy { return [("Esc", "annuler")] }
         if model.showLibrary { return [("↑↓", "choisir"), ("↩", "copier"), ("⌘L", "composer"), ("Esc", "retour")] }
         if model.resultIsFresh { return [("↩", "copier"), ("⌥↩", "coller"), ("⌘D", "favori"), ("⌘L", "bibliothèque")] }
@@ -382,12 +382,12 @@ struct KeyCommands: View {
 
     var body: some View {
         Group {
-            Button("") { model.optimize() }.keyboardShortcut(.return, modifiers: .command)
-            Button("") { model.optimize(fast: true) }.keyboardShortcut(.return, modifiers: [.command, .option])
-            Button("") { model.pasteResult() }.keyboardShortcut(.return, modifiers: .option)
-            Button("") { model.toggleLibrary() }.keyboardShortcut("l", modifiers: .command)
-            Button("") { model.toggleFavorite() }.keyboardShortcut("d", modifiers: .command)
-            Button("") { model.reset() }.keyboardShortcut("n", modifiers: .command)
+            Button { model.optimize() } label: { Text(verbatim: "") }.keyboardShortcut(.return, modifiers: .command)
+            Button { model.optimize(fast: true) } label: { Text(verbatim: "") }.keyboardShortcut(.return, modifiers: [.command, .option])
+            Button { model.pasteResult() } label: { Text(verbatim: "") }.keyboardShortcut(.return, modifiers: .option)
+            Button { model.toggleLibrary() } label: { Text(verbatim: "") }.keyboardShortcut("l", modifiers: .command)
+            Button { model.toggleFavorite() } label: { Text(verbatim: "") }.keyboardShortcut("d", modifiers: .command)
+            Button { model.reset() } label: { Text(verbatim: "") }.keyboardShortcut("n", modifiers: .command)
         }
         .opacity(0)
         .frame(width: 0, height: 0)

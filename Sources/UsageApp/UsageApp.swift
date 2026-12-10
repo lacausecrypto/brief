@@ -98,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if !UserDefaults.standard.bool(forKey: "didFirstLaunch") {
             UserDefaults.standard.set(true, forKey: "didFirstLaunch")
-            do { try LoginItem.set(true) } catch { model.flash("Ouverture à la connexion : \(error.localizedDescription)") }
+            do { try LoginItem.set(true) } catch { model.flash(String(localized: "Ouverture à la connexion : \(error.localizedDescription)")) }
         }
     }
 
@@ -120,13 +120,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func statusClicked() {
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
-            menu.addItem(item("Analyse complète", #selector(openAnalysisMenu)))
-            menu.addItem(item("Rafraîchir maintenant", #selector(rescan)))
-            let login = item("Lancer à l'ouverture de session", #selector(toggleLogin))
+            menu.addItem(item(String(localized: "Analyse complète"), #selector(openAnalysisMenu)))
+            menu.addItem(item(String(localized: "Rafraîchir maintenant"), #selector(rescan)))
+            let login = item(String(localized: "Lancer à l'ouverture de session"), #selector(toggleLogin))
             login.state = LoginItem.isEnabled ? .on : .off
             menu.addItem(login)
             menu.addItem(.separator())
-            menu.addItem(item("Quitter Usage Claude", #selector(quit), key: "q"))
+            menu.addItem(item(String(localized: "Quitter Usage Claude"), #selector(quit), key: "q"))
             statusItem.menu = menu
             statusItem.button?.performClick(nil)
             statusItem.menu = nil
@@ -156,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleLogin() {
         do { try LoginItem.set(!LoginItem.isEnabled) } catch {
             let a = NSAlert()
-            a.messageText = "Lancement à l'ouverture de session"
+            a.messageText = String(localized: "Lancement à l'ouverture de session")
             a.informativeText = error.localizedDescription
             a.runModal()
         }

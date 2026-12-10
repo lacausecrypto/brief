@@ -20,8 +20,17 @@ struct PromptRecord: Identifiable, Hashable, Sendable {
     var text: String { optimized.isEmpty ? raw : optimized }
 }
 
-enum LibraryFilter: String, CaseIterable, Sendable {
-    case all = "Tout", favorites = "Favoris", brief = "Brief", imported = "Importés"
+enum LibraryFilter: CaseIterable, Sendable {
+    case all, favorites, brief, imported
+
+    var label: String {
+        switch self {
+        case .all: String(localized: "Tout")
+        case .favorites: String(localized: "Favoris")
+        case .brief: "Brief"
+        case .imported: String(localized: "Importés")
+        }
+    }
 
     fileprivate var sql: String {
         switch self {
@@ -199,7 +208,7 @@ final class PromptStore {
         try db.each(sql, values) { r in
             let str = r.text
             guard let source = PromptRecord.Source(rawValue: str(7)) else {
-                throw StoreError.sqlite("source inconnue : \(str(7))")
+                throw StoreError.sqlite(String(localized: "source inconnue : \(str(7))"))
             }
             out.append(PromptRecord(
                 id: r.int(0),

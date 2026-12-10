@@ -83,12 +83,12 @@ enum OptimizerError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .cliNotFound: "CLI `claude` introuvable dans le PATH du shell de connexion."
-        case .badStreamLine(let l): "Ligne de flux illisible : \(l)"
-        case .cli(let m): "Claude a renvoyé une erreur : \(m)"
-        case .exit(let code, let err): "`claude` s'est arrêté (code \(code)) : \(err.isEmpty ? "sans message" : err)"
-        case .noResult: "Le flux s'est terminé sans résultat."
-        case .timeout: "Pas de réponse depuis 60 s : appel annulé."
+        case .cliNotFound: String(localized: "CLI `claude` introuvable dans le PATH du shell de connexion.")
+        case .badStreamLine(let l): String(localized: "Ligne de flux illisible : \(l)")
+        case .cli(let m): String(localized: "Claude a renvoyé une erreur : \(m)")
+        case .exit(let code, let err): String(localized: "`claude` s'est arrêté (code \(code)) : \(err.isEmpty ? String(localized: "sans message") : err)")
+        case .noResult: String(localized: "Le flux s'est terminé sans résultat.")
+        case .timeout: String(localized: "Pas de réponse depuis 60 s : appel annulé.")
         }
     }
 }

@@ -84,7 +84,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         model.copy(text)
         guard Paster.isTrusted else {
             Paster.requestTrust()
-            model.flash("Copié. Autorise Brief dans Accessibilité pour coller directement.")
+            model.flash(String(localized: "Copié. Autorise Brief dans Accessibilité pour coller directement."))
             return
         }
         hide()
@@ -146,7 +146,8 @@ struct DemoMode {
 
     @MainActor
     func apply(to model: AppModel) {
-        model.input = "refais la page réglages d'atlas, trop longue, sections pliables, soit rigoureux"
+        let sample = Sample.current
+        model.input = sample.idea
         switch state {
         case .idle:
             model.input = ""
@@ -155,14 +156,36 @@ struct DemoMode {
         case .result:
             model.resultInput = model.input
             model.currentID = 1
-            model.output = BriefOutput(
-                prompt: "Refonds la page Réglages d'Atlas, soit rigoureux :\n- regroupe les options en 4 sections pliables (Compte, Apparence, Notifications, Avancé) ;\n- une seule action principale par section, valeurs par défaut explicites ;\n- garde le design system existant, rendu vérifié sur mobile, tablette et desktop avant validation.",
-                criteria: ["Chaque réglage se trouve en 2 clics au plus", "Rendu vérifié à 390, 768 et 1440 px"],
-                questions: ["La section « Avancé » reste-t-elle repliée par défaut ?"]
-            )
+            model.output = sample.output
             model.phase = .done
         case .library:
             model.showLibrary = true
         }
+    }
+
+    /// Idée et résultat fictifs, dans la langue de l'app (le résultat d'une vraie idée suit la langue de l'idée).
+    struct Sample {
+        let idea: String
+        let output: BriefOutput
+
+        static var current: Sample { PromptLanguage.current == .fr ? fr : en }
+
+        static let fr = Sample(
+            idea: "refais la page réglages d'atlas, trop longue, sections pliables, soit rigoureux",
+            output: BriefOutput(
+                prompt: "Refonds la page Réglages d'Atlas, soit rigoureux :\n- regroupe les options en 4 sections pliables (Compte, Apparence, Notifications, Avancé) ;\n- une seule action principale par section, valeurs par défaut explicites ;\n- garde le design system existant, rendu vérifié sur mobile, tablette et desktop avant validation.",
+                criteria: ["Chaque réglage se trouve en 2 clics au plus", "Rendu vérifié à 390, 768 et 1440 px"],
+                questions: ["La section « Avancé » reste-t-elle repliée par défaut ?"]
+            )
+        )
+
+        static let en = Sample(
+            idea: "redo atlas settings page, way too long, collapsible sections, be rigorous",
+            output: BriefOutput(
+                prompt: "Redesign the Atlas Settings page, be rigorous:\n- group the options into 4 collapsible sections (Account, Appearance, Notifications, Advanced);\n- one primary action per section, explicit default values;\n- keep the existing design system, rendering checked on mobile, tablet and desktop before sign-off.",
+                criteria: ["Every setting is reachable in 2 clicks or fewer", "Rendering checked at 390, 768 and 1440 px"],
+                questions: ["Should the Advanced section stay collapsed by default?"]
+            )
+        )
     }
 }

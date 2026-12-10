@@ -26,7 +26,7 @@ enum UsageScanner {
         let known = try store.fileOffsets()
         let rootPath = root.standardizedFileURL.path
         guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]) else {
-            throw StoreError.sqlite("dossier illisible : \(rootPath)")
+            throw StoreError.sqlite(String(localized: "dossier illisible : \(rootPath)"))
         }
         for case let url as URL in walker where url.pathExtension == "jsonl" {
             let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])

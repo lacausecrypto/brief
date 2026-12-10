@@ -13,7 +13,7 @@ final class AnalysisWindowController: NSObject {
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
         super.init()
-        window.title = "Usage Claude · Analyse"
+        window.title = String(localized: "Usage Claude · Analyse")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true
@@ -57,19 +57,19 @@ struct AnalysisView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Text("Usage Claude").font(.system(size: 15, weight: .semibold))
+                Text(verbatim: "Usage Claude").font(.system(size: 15, weight: .semibold))
                 if let r = model.report {
                     Text(Fmt.age(r.lastScan, now: r.now)).font(.system(size: 11)).foregroundStyle(.tertiary)
                 }
                 FilterPills(model: model)
                 Spacer()
-                Segmented(options: UsagePeriod.allCases, label: \.rawValue, selection: $model.period)
-                Segmented(options: UsageScope.allCases, label: \.rawValue, selection: $model.scope)
+                Segmented(options: UsagePeriod.allCases, label: \.label, selection: $model.period)
+                Segmented(options: UsageScope.allCases, label: \.label, selection: $model.scope)
             }
             .padding(.leading, 64) // boutons de la fenêtre
             HStack(spacing: 6) {
-                Segmented(options: AnalysisTab.allCases, label: \.rawValue, selection: $model.tab, size: 12)
-                Text("⌘1 – ⌘4").font(.system(size: 10)).foregroundStyle(.tertiary)
+                Segmented(options: AnalysisTab.allCases, label: \.label, selection: $model.tab, size: 12)
+                Text(verbatim: "⌘1 – ⌘4").font(.system(size: 10)).foregroundStyle(.tertiary)
                 Spacer()
                 if let r = model.report { Text(r.rangeLabel).font(.system(size: 11)).foregroundStyle(.secondary) }
             }
@@ -103,7 +103,7 @@ struct AnalysisView: View {
 
     private func hover(_ id: String) -> ChartHover { ChartHover(date: $model.hoverDate, showsTooltip: model.activeChart == id) }
 
-    private func module<C: View>(_ id: String, _ title: String, _ trailing: String = "", height: CGFloat,
+    private func module<C: View>(_ id: String, _ title: LocalizedStringKey, _ trailing: String = "", height: CGFloat,
                                  @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ModuleTitle(text: title, trailing: trailing)
@@ -122,13 +122,13 @@ struct AnalysisView: View {
                 module("cumul", "Cumul et projection", CumulativeChart.caption(r), height: 170) {
                     CumulativeChart(report: r, hover: hover("cumul"))
                 }
-                module("mix", "Mix des modèles", "part du coût · opacité = volume", height: 170) {
+                module("mix", "Mix des modèles", String(localized: "part du coût · opacité = volume"), height: 170) {
                     ModelMixChart(report: r, hover: hover("mix"))
                 }
                 .frame(width: 330)
             }
             .zIndex(["cumul", "mix"].contains(model.activeChart) ? 1 : 0)
-            module("models", "Coût par modèle", "clic sur la légende : filtrer", height: 168) {
+            module("models", "Coût par modèle", String(localized: "clic sur la légende : filtrer"), height: 168) {
                 VStack(alignment: .leading, spacing: 5) {
                     ModelAreaChart(report: r, hover: hover("models"))
                     ModelLegend(report: r, onSelect: model.selectModel)
@@ -136,17 +136,17 @@ struct AnalysisView: View {
             }
             .zIndex(model.activeChart == "models" ? 1 : 0)
             HStack(alignment: .top, spacing: 10) {
-                module("calendar", "Calendrier", "26 semaines · clic : filtrer le jour", height: 124) {
+                module("calendar", "Calendrier", String(localized: "26 semaines · clic : filtrer le jour"), height: 124) {
                     CalendarHeatmap(report: r, interactive: true, onSelectDay: model.selectDay)
                 }
-                module("heat", "Quand", "7 derniers jours", height: 124) {
+                module("heat", "Quand", String(localized: "7 derniers jours"), height: 124) {
                     HeatmapView(report: r, interactive: true)
                 }
                 .frame(width: 330)
             }
             .zIndex(["calendar", "heat"].contains(model.activeChart) ? 1 : 0)
             module("context", "Contexte relu par appel",
-                   "seuils 220k · 250k handoff · \(Fmt.count(r.contextOver, "appel")) > 220k sur \(r.mainCalls)", height: 96) {
+                   String(localized: "seuils 220k · 250k handoff · \(Fmt.calls(r.contextOver)) > 220k sur \(r.mainCalls)"), height: 96) {
                 ContextLineChart(report: r, hover: hover("context"))
             }
         }
@@ -155,7 +155,7 @@ struct AnalysisView: View {
     private func sessions(_ r: UsageReport) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             module("scatter", "Nuage des sessions",
-                   "\(Fmt.count(r.allSessions.count, "session")) · appels × coût, échelles log · taille = pic de contexte · clic : copie la reprise",
+                   String(localized: "\(Fmt.sessions(r.allSessions.count)) · appels × coût, échelles log · taille = pic de contexte · clic : copie la reprise"),
                    height: 300) {
                 VStack(alignment: .leading, spacing: 5) {
                     SessionScatter(report: r) { model.copy("claude --resume \($0.id)") }
@@ -163,12 +163,12 @@ struct AnalysisView: View {
                 }
             }
             .zIndex(model.activeChart == "scatter" ? 1 : 0)
-            module("cpc", "Coût par appel", "trait : médiane des sessions · pointillé : 90e centile", height: 140) {
+            module("cpc", "Coût par appel", String(localized: "trait : médiane des sessions · pointillé : 90e centile"), height: 140) {
                 CostPerCallChart(report: r, hover: hover("cpc"))
             }
             .zIndex(model.activeChart == "cpc" ? 1 : 0)
             VStack(alignment: .leading, spacing: 2) {
-                ModuleTitle(text: "Sessions les plus coûteuses", trailing: "clic : copie la commande de reprise")
+                ModuleTitle(text: "Sessions les plus coûteuses", trailing: String(localized: "clic : copie la commande de reprise"))
                 ForEach(r.sessions) { s in SessionRow(session: s) { model.copy("claude --resume \(s.id)") } }
             }
             .usageModule()
@@ -177,7 +177,7 @@ struct AnalysisView: View {
 
     private func cache(_ r: UsageReport) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            module("kinds", "Coût par type de token", "\(Fmt.tokens(r.totalTokens)) tokens", height: 170) {
+            module("kinds", "Coût par type de token", String(localized: "\(Fmt.tokens(r.totalTokens)) tokens"), height: 170) {
                 VStack(alignment: .leading, spacing: 5) {
                     TokenKindChart(report: r, hover: hover("kinds"))
                     TokenKindLegend(report: r)
@@ -185,19 +185,19 @@ struct AnalysisView: View {
             }
             .zIndex(model.activeChart == "kinds" ? 1 : 0)
             HStack(alignment: .top, spacing: 10) {
-                module("savings", "Économie du cache", "net \(Fmt.signedMoney(r.cacheNet)) sur la période", height: 150) {
+                module("savings", "Économie du cache", String(localized: "net \(Fmt.signedMoney(r.cacheNet)) sur la période"), height: 150) {
                     CacheSavingsChart(report: r, hover: hover("savings"))
                 }
-                module("share", "Taux de cache", "cache lu / tokens d'entrée", height: 150) {
+                module("share", "Taux de cache", String(localized: "cache lu / tokens d'entrée"), height: 150) {
                     CacheShareChart(report: r, hover: hover("share"))
                 }
             }
             .zIndex(["savings", "share"].contains(model.activeChart) ? 1 : 0)
             HStack(alignment: .top, spacing: 14) {
-                KPI(label: "Évité par le cache lu", value: Fmt.money(r.cacheSaved), detail: "au prix d'entrée de chaque modèle")
-                KPI(label: "Surcoût des écritures", value: Fmt.money(r.cachePremium), detail: "×1,25 (5 min) · ×2 (1 h)")
-                KPI(label: "Sans cache", value: Fmt.money(r.cost + r.cacheNet), detail: "même travail, zéro cache")
-                KPI(label: "Taux de cache", value: Fmt.percent(r.cacheShare), detail: "\(Fmt.tokens(r.tokensByKind[.cacheRead] ?? 0)) lus")
+                KPI(label: "Évité par le cache lu", value: Fmt.money(r.cacheSaved), detail: String(localized: "au prix d'entrée de chaque modèle"))
+                KPI(label: "Surcoût des écritures", value: Fmt.money(r.cachePremium), detail: String(localized: "×1,25 (5 min) · ×2 (1 h)"))
+                KPI(label: "Sans cache", value: Fmt.money(r.cost + r.cacheNet), detail: String(localized: "même travail, zéro cache"))
+                KPI(label: "Taux de cache", value: Fmt.percent(r.cacheShare), detail: String(localized: "\(Fmt.tokens(r.tokensByKind[.cacheRead] ?? 0)) lus"))
             }
             .usageModule()
         }
@@ -206,15 +206,15 @@ struct AnalysisView: View {
     private func projects(_ r: UsageReport) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
-                module("projects", "Où", "\(Fmt.count(r.projects.count, "projet")) · clic : filtrer", height: 190) {
+                module("projects", "Où", String(localized: "\(Fmt.projects(r.projects.count)) · clic : filtrer"), height: 190) {
                     ProjectBars(report: r, limit: 6, interactive: true, onSelectProject: model.selectProject)
                 }
-                module("mainsub", "Thread principal vs subagents", "même échelle de part et d'autre", height: 190) {
+                module("mainsub", "Thread principal vs subagents", String(localized: "même échelle de part et d'autre"), height: 190) {
                     MainSubChart(report: r, onSelectProject: model.selectProject)
                 }
             }
             .zIndex(["projects", "mainsub"].contains(model.activeChart) ? 1 : 0)
-            module("flow", "Pourquoi ça coûte", "projet → modèle → tokens · survol : chemin · clic : filtrer", height: 240) {
+            module("flow", "Pourquoi ça coûte", String(localized: "projet → modèle → tokens · survol : chemin · clic : filtrer"), height: 240) {
                 FlowView(report: r, interactive: true, onSelectProject: model.selectProject, onSelectModel: model.selectModel)
             }
         }
@@ -226,10 +226,10 @@ private struct AnalysisKPIs: View {
     var body: some View {
         HStack(spacing: 8) {
             KPIRow(report: report)
-            KPI(label: "Cache évité (net)", value: Fmt.money(report.cacheNet), detail: "\(Fmt.money(report.cacheSaved)) lus − écritures")
+            KPI(label: "Cache évité (net)", value: Fmt.money(report.cacheNet), detail: String(localized: "\(Fmt.money(report.cacheSaved)) lus − écritures"))
                 .frame(maxWidth: 150)
-            KPI(label: "Rythme récent", value: Fmt.money(report.recentDailyRate) + " / j",
-                detail: "≈ \(Fmt.money(report.recentDailyRate * 30)) sur 30 j")
+            KPI(label: "Rythme récent", value: String(localized: "\(Fmt.money(report.recentDailyRate)) / j"),
+                detail: String(localized: "≈ \(Fmt.money(report.recentDailyRate * 30)) sur 30 j"))
                 .frame(maxWidth: 150)
         }
     }
@@ -270,10 +270,10 @@ private struct AnalysisKeys: View {
     var body: some View {
         Group {
             ForEach(Array(AnalysisTab.allCases.enumerated()), id: \.offset) { i, tab in
-                Button("") { withAnimation(Theme.spring) { model.tab = tab } }
+                Button { withAnimation(Theme.spring) { model.tab = tab } } label: { Text(verbatim: "") }
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
             }
-            Button("") { model.filter = UsageFilter() }.keyboardShortcut(.cancelAction)
+            Button { model.filter = UsageFilter() } label: { Text(verbatim: "") }.keyboardShortcut(.cancelAction)
         }
         .opacity(0)
         .frame(width: 0, height: 0)
@@ -289,13 +289,13 @@ struct PopoverSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("Usage Claude").font(.system(size: 13, weight: .semibold))
+                Text(verbatim: "Usage Claude").font(.system(size: 13, weight: .semibold))
                 if let r = model.report {
                     Text(Fmt.age(r.lastScan, now: r.now)).font(.system(size: 10.5)).foregroundStyle(.tertiary)
                 }
                 Spacer()
-                Segmented(options: UsagePeriod.allCases, label: \.rawValue, selection: $model.period)
-                Segmented(options: UsageScope.allCases, label: \.rawValue, selection: $model.scope)
+                Segmented(options: UsagePeriod.allCases, label: \.label, selection: $model.period)
+                Segmented(options: UsageScope.allCases, label: \.label, selection: $model.scope)
             }
             FilterPills(model: model)
             if let r = model.report {
@@ -317,7 +317,7 @@ struct PopoverSummary: View {
                         block("p-where", "Où", "", height: 84) {
                             ProjectBars(report: r, limit: 4, interactive: true, onSelectProject: model.selectProject)
                         }
-                        block("p-when", "Quand", "7 j", height: 84) { HeatmapView(report: r, interactive: true) }
+                        block("p-when", "Quand", String(localized: "7 j"), height: 84) { HeatmapView(report: r, interactive: true) }
                     }
                     .zIndex(["p-where", "p-when"].contains(model.activeChart) ? 1 : 0)
                     Button { model.onOpenAnalysis() } label: {
@@ -343,7 +343,7 @@ struct PopoverSummary: View {
 
     private func hover(_ id: String) -> ChartHover { ChartHover(date: $model.hoverDate, showsTooltip: model.activeChart == id) }
 
-    private func block<C: View>(_ id: String, _ title: String, _ trailing: String, height: CGFloat,
+    private func block<C: View>(_ id: String, _ title: LocalizedStringKey, _ trailing: String, height: CGFloat,
                                 @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             ModuleTitle(text: title, trailing: trailing)
@@ -384,7 +384,7 @@ private struct SessionRow: View {
                     HStack(spacing: 6) {
                         Text(session.project).foregroundStyle(Theme.accent)
                         Text(session.started, format: .relative(presentation: .named))
-                        Text(Fmt.count(session.calls, "appel"))
+                        Text(Fmt.calls(session.calls))
                         Text("\(Fmt.money(session.costPerCall)) / appel")
                         Text("pic \(Fmt.tokens(session.peakContext))")
                         Text(Fmt.duration(session.duration))

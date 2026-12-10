@@ -4,8 +4,17 @@ import ServiceManagement
 import SwiftUI
 import WidgetKit
 
-enum AnalysisTab: String, CaseIterable, Sendable {
-    case overview = "Vue d'ensemble", sessions = "Sessions", cache = "Cache et tokens", projects = "Projets"
+enum AnalysisTab: CaseIterable, Sendable {
+    case overview, sessions, cache, projects
+
+    var label: String {
+        switch self {
+        case .overview: String(localized: "Vue d'ensemble")
+        case .sessions: String(localized: "Sessions")
+        case .cache: String(localized: "Cache et tokens")
+        case .projects: String(localized: "Projets")
+        }
+    }
 }
 
 @MainActor @Observable
@@ -39,7 +48,7 @@ final class UsageModel {
             }
             // La barre des menus montre le coût du jour, jamais un coût filtré.
             if filter.isEmpty { onReport(r) }
-        } catch { flash("Usage : \(error.localizedDescription)") }
+        } catch { flash(String(localized: "Usage : \(error.localizedDescription)")) }
     }
 
     /// Les boutons du widget écrivent la période et le périmètre : on les reprend à l'ouverture.
@@ -58,7 +67,7 @@ final class UsageModel {
             }.value
             refresh()
             WidgetCenter.shared.reloadTimelines(ofKind: UsageSettings.widgetKind)
-        } catch { flash("Scan : \(error.localizedDescription)") }
+        } catch { flash(String(localized: "Scan : \(error.localizedDescription)")) }
     }
 
     private func settingsChanged(_ changed: Bool) {
@@ -83,7 +92,7 @@ final class UsageModel {
     func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-        flash("Copié : \(text)")
+        flash(String(localized: "Copié : \(text)"))
     }
 
     func flash(_ message: String) {

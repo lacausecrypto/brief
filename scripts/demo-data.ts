@@ -1,11 +1,17 @@
 #!/usr/bin/env bun
 // Données fictives pour les captures : transcripts Claude Code sur 180 jours, quota, dossiers de bases vides.
-// Usage : bun scripts/demo-data.ts <dossier>   puis voir scripts/demo-capture.sh
+// Usage : bun scripts/demo-data.ts <dossier> [--lang fr|en]   puis voir scripts/demo-capture.sh
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const out = process.argv[2];
-if (!out) throw new Error("usage : bun scripts/demo-data.ts <dossier>");
+const USAGE = "usage : bun scripts/demo-data.ts <dossier> [--lang fr|en]";
+const args = process.argv.slice(2);
+const langAt = args.indexOf("--lang");
+const lang = langAt === -1 ? "fr" : args[langAt + 1];
+if (lang !== "fr" && lang !== "en") throw new Error(`langue inconnue : ${lang ?? "(vide)"}\n${USAGE}`);
+const positional = args.filter((_, i) => langAt === -1 || (i !== langAt && i !== langAt + 1));
+if (positional.length !== 1) throw new Error(USAGE);
+const out = positional[0] as string;
 const root = resolve(out);
 rmSync(root, { recursive: true, force: true });
 
@@ -30,7 +36,7 @@ const projects = [
 ] as const;
 const weighted = projects.flatMap((p) => Array(p.weight).fill(p.name) as string[]);
 
-const prompts = [
+const promptsFr = [
   "refais la page réglages, sections pliables, soit rigoureux",
   "ajoute un mode sombre au tableau de bord",
   "le build échoue sur la CI, trouve la cause",
@@ -44,6 +50,21 @@ const prompts = [
   "le widget ne se met pas à jour, diagnostique",
   "ajoute la pagination à l'API des commentaires",
 ] as const;
+const promptsEn = [
+  "redo the settings page, collapsible sections, be rigorous",
+  "add a dark mode to the dashboard",
+  "the build fails on CI, find the cause",
+  "write the tests for the date parser",
+  "plan to migrate auth to passkeys",
+  "critique the onboarding, next best action",
+  "speed up the invoices query, it takes 2 s",
+  "refactor the store, no premature abstraction",
+  "accessibility audit of the navigation",
+  "write the 1.4 changelog",
+  "the widget doesn't update, diagnose it",
+  "add pagination to the comments API",
+] as const;
+const prompts = lang === "en" ? promptsEn : promptsFr;
 
 const models = [
   { id: "claude-opus-5-5", weight: 6 },
