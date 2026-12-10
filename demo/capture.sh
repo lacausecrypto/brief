@@ -1,6 +1,6 @@
 #!/bin/bash
 # Refait les captures du GIF de démo à partir des modes --demo des apps (données fictives uniquement).
-# Usage : demo/capture.sh <dossier-données-démo>
+# Usage : demo/capture.sh <dossier-données-démo> [langue=en]
 #   Le dossier est généré par `bun scripts/demo-data.ts <dossier>` puis
 #   `"Usage Claude" --usage 7` et `Brief --import` avec les mêmes variables.
 # Prérequis : apps Release buildées dans build/dd/Build/Products/Release, permission Enregistrement d'écran.
@@ -10,6 +10,12 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 D="${1:?usage: demo/capture.sh <dossier-données-démo>}"
 D="$(cd "$D" && pwd)"
+LANG_ID="${2:-en}"
+case "$LANG_ID" in
+  en) LOC=(-AppleLanguages "(en)" -AppleLocale en_US) ;;
+  fr) LOC=(-AppleLanguages "(fr)" -AppleLocale fr_FR) ;;
+  *) echo "langue inconnue : $LANG_ID (en|fr)"; exit 1 ;;
+esac
 export CLAUDE_CONFIG_DIR="$D/claude" USAGE_DATA_DIR="$D/usage" BRIEF_DATA_DIR="$D/brief"
 
 R="$REPO/build/dd/Build/Products/Release"
@@ -32,7 +38,8 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let s = NSScreen.main!
 let w = NSWindow(contentRect: s.frame, styleMask: .borderless, backing: .buffered, defer: false)
-w.level = .normal; w.isOpaque = true; w.hasShadow = false
+w.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue - 1)  // au-dessus de toute fenêtre normale, sous les démos (.floating)
+w.isOpaque = true; w.hasShadow = false
 w.backgroundColor = NSColor(red: c[0], green: c[1], blue: c[2], alpha: 1)
 w.setFrame(s.frame, display: true)
 w.orderFrontRegardless()
@@ -45,7 +52,7 @@ sleep 1.5
 # shot <nom> <binaire> <args…> : lance le mode démo, lit RECT, capture avec marge, tue le process.
 shot() {
   local name="$1"; shift
-  "$@" > "$WORK/log" 2>&1 & APID=$!
+  "$@" "${LOC[@]}" > "$WORK/log" 2>&1 & APID=$!
   sleep 2
   local rect; rect="$(grep -Eo '(BRIEF|USAGE)_RECT=[0-9,.-]+' "$WORK/log" | tail -1 | cut -d= -f2)"
   [ -n "$rect" ] || { echo "RECT introuvable pour $name"; cat "$WORK/log"; exit 1; }

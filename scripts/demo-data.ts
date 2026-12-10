@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Données fictives pour les captures : transcripts Claude Code sur 180 jours, quota, dossiers de bases vides.
-// Usage : bun scripts/demo-data.ts <dossier> [--lang fr|en]   puis voir scripts/demo-capture.sh
+// Usage : bun scripts/demo-data.ts <dossier> [--lang fr|en]   puis voir demo/capture.sh
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
