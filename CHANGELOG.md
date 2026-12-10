@@ -1,6 +1,8 @@
 # Changelog
 
-## Brief 0.3.0 · Usage Claude 0.2.0 · 2026-12-10
+## 1.0.0 · Brief et Usage Claude · 2026-12-10
+
+Première version stable : les deux apps passent en 1.0.0.
 
 - **Français et anglais** : les deux apps, leurs menus et leurs widgets suivent la langue du Mac (anglais pour toute autre langue). Nombres et dates selon la locale.
 - **Prompt système modifiable** (Brief → Prompt système…) : une version par langue, « Rétablir le défaut » ; le format de sortie reste fixe.
