@@ -36,10 +36,19 @@ struct InputRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
+            // L'icône reste dans la mise en page (ligne de base du champ) ; l'orbe la recouvre pendant le travail.
             Image(systemName: "sparkles")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Theme.accent)
-                .symbolEffect(.pulse, options: .repeating, isActive: model.isBusy)
+                .opacity(model.isBusy ? 0 : 1)
+                .overlay {
+                    if model.isBusy {
+                        ThinkingOrb(state: model.phase == .streaming ? .composing : .shaping, size: .px20)
+                            .accessibilityLabel(Text("Brief réfléchit…"))
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeOut(duration: 0.2), value: model.isBusy)
             TextField("Ton idée brute…", text: $model.input, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 17))

@@ -1,5 +1,10 @@
 # Changelog
 
+## Brief 1.2.0 · Orbe de réflexion · 2026-12-10
+
+- **Orbe animée pendant la réflexion** : dans la barre de saisie, l'icône ✦ qui pulsait laisse place à une orbe en pointillés le temps de la réponse. Elle module un contour (cercle → triangle → carré) pendant que Brief structure l'idée, puis passe en ruban ondulant quand le prompt s'écrit. Encre claire ou sombre selon l'apparence du système ; une image fixe si « Réduire les animations » est activé.
+- L'orbe vient de [thinking-orbs](https://libraries.dev/orbs.html) (MIT), dans son portage SwiftUI officiel copié dans `Sources/Vendor/ThinkingOrbsKit` à un SHA épinglé : ni dépendance SwiftPM, ni Metal, ni réseau.
+
 ## Usage Claude 1.2.1 · Quota sans statusline · 2026-12-10
 
 - **Le quota s'affiche aussi depuis l'extension VS Code** : Usage Claude lit le cache que Claude Code tient à jour dans `~/.claude.json`. Avant, seul le CLI en terminal transmettait le quota (via la statusline), et le widget restait sans quota pour qui travaille dans l'éditeur.

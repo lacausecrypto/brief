@@ -789,6 +789,16 @@
         }
       }
     },
+    "Brief réfléchit…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brief is thinking…"
+          }
+        }
+      }
+    },
     "Brief réécrit ton idée avec Haiku…" : {
       "localizations" : {
         "en" : {
