@@ -60,7 +60,7 @@ L'icône de la barre des menus affiche le coût du jour. Clic : popover résumé
 - **Survol** : chaque graphe a une infobulle, et une ligne verticale suit le même instant dans les autres graphes temporels.
 - **Filtre croisé** : un clic sur un projet, un modèle ou un jour filtre tous les graphes ; `Échap` efface.
 - **Clic sur une session** : `claude --resume <id>` copié.
-- **Widget** (petit à très grand) : périodes 24 h / 7 j / 30 j / 90 j / 180 j, Tout / Humain.
+- **Widget** (petit à très grand) : périodes 24 h / 7 j / 30 j / 90 j / 180 j, Tout / Humain. Quota 5 h / 7 j dans chaque format quand il est branché, avec un repère du temps écoulé de la fenêtre (jaune à 75 %, rouge à 90 %).
 
 **Calcul** : scan incrémental de `~/.claude/projects/**/*.jsonl` au lancement puis toutes les 5 min (seuls les octets nouveaux sont relus), agrégé par heure × session × modèle dans SQLite. Coût en équivalent API aux tarifs Anthropic (palier Haiku long, écriture de cache 5 min ×1,25 / 1 h ×2, mode fast ×2), dédoublonnage `message.id + requestId` comme [ccusage](https://github.com/ryoppippi/ccusage), avec qui les totaux journaliers concordent à 0,15 % près. Un modèle sans tarif est signalé, jamais compté à 0 $. Les agrégats restent quand Claude Code purge ses transcripts.
 
@@ -190,7 +190,7 @@ The menu bar item shows today's cost. Click: summary popover (key figures, runni
 - **Hover**: every chart has a tooltip, and a vertical rule follows the same instant across time charts.
 - **Cross-filter**: click a project, model or day to filter every chart; `Esc` clears.
 - **Click a session**: copies `claude --resume <id>`.
-- **Widget** (small to extra large): 24 h / 7 d / 30 d / 90 d / 180 d periods, All / Human.
+- **Widget** (small to extra large): 24 h / 7 d / 30 d / 90 d / 180 d periods, All / Human. 5 h / 7 d quota in every size when it's hooked up, with a mark for the time elapsed in the window (yellow at 75%, red at 90%).
 
 **How it counts**: incremental scan of `~/.claude/projects/**/*.jsonl` at launch and every 5 min (only new bytes are read), aggregated per hour × session × model in SQLite. Cost is the API-equivalent at Anthropic rates (long Haiku tier, cache writes 5 min ×1.25 / 1 h ×2, fast mode ×2), deduplicated on `message.id + requestId` like [ccusage](https://github.com/ryoppippi/ccusage); daily totals match it within 0.15%. A model without a known price is flagged, never counted as $0. Aggregates survive Claude Code's transcript cleanup.
 

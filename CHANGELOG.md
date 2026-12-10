@@ -1,5 +1,12 @@
 # Changelog
 
+## Usage Claude 1.2.0 · Quota dans le widget · 2026-12-10
+
+- **Quota 5 h / 7 j dans chaque format du widget** : barres sous le montant du jour (petit), ligne sous le graphe à la place du cache lu (moyen), deux lignes sous l'en-tête avec l'heure du reset (grand), ligne pleine largeur (très grand). Sans quota branché, chaque format garde sa mise en page.
+- **Repère de rythme** : un trait sur chaque barre marque le temps écoulé de la fenêtre ; une barre qui le dépasse consomme plus vite que le temps ne passe.
+- **Seuils** : la barre et le pourcentage passent en jaune à 75 %, en rouge à 90 %.
+- La fenêtre de 7 j affiche le jour et l'heure du reset, plus seulement l'heure.
+
 ## Usage Claude 1.1.0 · Assistant de configuration · 2026-12-10
 
 - **Assistant de premier lancement** : une fenêtre courte, sans rien à installer ni à connecter. Elle copie l'app dans Applications si elle tourne depuis l'image disque, indique si un historique de Claude Code existe (rien n'est envoyé), guide la pose du widget et le détecte dès qu'il est posé. Rouvrable par clic droit sur l'icône → Assistant de configuration….
