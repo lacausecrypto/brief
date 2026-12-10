@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WidgetKit
 
 @main
 @MainActor
@@ -11,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var hotKey: HotKey!
     private var statusItem: NSStatusItem!
     private let promptWindow = SystemPromptWindow()
+    private var setup: SetupModel!
+    private var setupWindow: SetupWindow!
 
     static func main() {
         let app = NSApplication.shared
@@ -19,6 +22,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         app.run()
+    }
+
+    /// Une connexion en cours laisserait `claude auth login` orphelin, à l'écoute sur localhost.
+    func applicationWillTerminate(_ notification: Notification) {
+        setup?.cancel()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -30,12 +38,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         panel = PanelController(model: model)
         hotKey = HotKey { [weak self] in self?.panel.toggle() }
+        setup = SetupModel(app: model)
+        setup.hotKeyLabel = { [weak self] in self?.hotKey.combo?.label }
+        setup.onFinish = { [weak self] in
+            self?.setupWindow.close()
+            self?.panel.show()
+        }
+        setupWindow = SetupWindow(model: setup)
+        model.onSetup = { [weak self] in
+            self?.panel.hide()
+            self?.setupWindow.show()
+        }
         let args = CommandLine.arguments
-        let cliMode = ["--import", "--optimize", "--demo", "--demo-prompt"].contains(where: args.contains)
+        let cliMode = ["--import", "--optimize", "--demo", "--demo-prompt", "--setup", "--demo-setup"].contains(where: args.contains)
         if !cliMode {
             // Les modes CLI tournent à côté de l'app installée : ni raccourci ni icône en double.
-            registerHotKey(id: UserDefaults.standard.string(forKey: "hotkey") ?? HotKey.presets[0].id)
+            registerInitialHotKey()
             buildStatusItem()
+        }
+
+        if let i = args.firstIndex(of: "--setup"), i + 1 < args.count {
+            let action = args[i + 1]
+            Task { await runSetupCommand(action) }
+            return
+        }
+        if let demo = SetupDemo.fromArguments() {
+            demo.apply(to: setup)
+            setupWindow.show(at: demo.origin, demo: true)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                guard let window = self.setupWindow.window else { fatalError("--demo-setup : fenêtre non créée") }
+                let f = window.frame
+                let h = NSScreen.screens[0].frame.height
+                print("BRIEF_WINDOW_ID=\(window.windowNumber)")
+                print("BRIEF_RECT=\(Int(f.minX)),\(Int(h - f.maxY)),\(Int(f.width)),\(Int(f.height))")
+                fflush(stdout)
+            }
+            return
         }
 
         if CommandLine.arguments.contains("--import") {
@@ -95,10 +134,96 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
-        if !UserDefaults.standard.bool(forKey: "didFirstLaunch") {
-            UserDefaults.standard.set(true, forKey: "didFirstLaunch")
+        launchSetup()
+    }
+
+    /// Premier lancement : import et ouverture à la session sans clic, puis l'assistant. Ensuite, l'assistant
+    /// ne revient que s'il n'a pas été terminé ou si Claude Code ne répond plus (désinstallé, déconnecté).
+    private func launchSetup() {
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: "didFirstLaunch") {
+            defaults.set(true, forKey: "didFirstLaunch")
+            defaults.set(false, forKey: "setup.completed")
+            defaults.set(true, forKey: "setup.pendingLoginItem")
+            Task { await setup.importHistory() }
+        } else if defaults.object(forKey: "setup.completed") == nil {
+            // Installé avant l'assistant : déjà configuré à la main.
+            defaults.set(true, forKey: "setup.completed")
+        }
+        // Depuis une image disque, l'ouverture à la session pointerait vers un volume qui va disparaître :
+        // elle attend la copie dans Applications (la relance repasse ici).
+        if defaults.bool(forKey: "setup.pendingLoginItem"), AppLocation.check(Bundle.main.bundleURL) == .ok {
+            defaults.removeObject(forKey: "setup.pendingLoginItem")
             do { try LoginItem.set(true) } catch { model.flash(String(localized: "Ouverture à la connexion : \(error.localizedDescription)")) }
-            Task { await model.importHistory() }
+        }
+        if !defaults.bool(forKey: "setup.completed") {
+            setupWindow.show()
+        } else {
+            Task {
+                if await !SetupModel.claudeReady() { setupWindow.show() }
+            }
+        }
+    }
+
+    /// `--setup check|install|login|trial|move` : les étapes de l'assistant sans fenêtre (vérification, scripts).
+    private func runSetupCommand(_ action: String) async {
+        func emit(_ line: String) {
+            print(line)
+            fflush(stdout)
+        }
+        do {
+            switch action {
+            case "check":
+                var line = "BRIEF_SETUP"
+                if let cli = try? await ClaudeCLI.resolve() {
+                    line += " cli=\(cli.executable.path) version=\(await cli.version() ?? "?")"
+                    do {
+                        let status = try await cli.authStatus()
+                        line += " loggedIn=\(status.loggedIn) plan=\(status.plan ?? "-")"
+                    } catch { line += " auth=\"\(error.localizedDescription)\"" }
+                } else {
+                    line += " cli=none"
+                }
+                line += " location=\(AppLocation.check(Bundle.main.bundleURL) == .ok ? "ok" : "move")"
+                do {
+                    let widgets = try await WidgetCenter.shared.currentConfigurations()
+                    line += " widgets=\(widgets.filter { $0.kind == "BriefWidget" }.count)"
+                } catch { line += " widgets=\"\(error.localizedDescription)\"" }
+                line += " hiddenOnDesktop=\(SetupModel.widgetsHiddenOnDesktop)"
+                emit(line)
+            case "install":
+                try await ClaudeInstaller.install(home: SetupPaths.home) { stage in
+                    print("BRIEF_SETUP_STAGE=\(stage)")
+                    fflush(stdout)
+                }
+                let cli = try await ClaudeCLI.resolve()
+                emit("BRIEF_SETUP installed=\(cli.executable.path) version=\(await cli.version() ?? "?")")
+            case "login":
+                let cli = try await ClaudeCLI.resolve()
+                try await LoginSession().run(cli, console: CommandLine.arguments.contains("--console")) { url in
+                    print("BRIEF_SETUP_LOGIN_URL=\(url.host() ?? "?")\(url.path())")
+                    fflush(stdout)
+                }
+                emit("BRIEF_SETUP loggedIn=\(try await cli.authStatus().loggedIn)")
+            case "trial":
+                let cli = try await ClaudeCLI.resolve()
+                if let i = CommandLine.arguments.firstIndex(of: "--idea"), i + 1 < CommandLine.arguments.count {
+                    setup.trialIdea = CommandLine.arguments[i + 1]
+                }
+                try await setup.trialOnce(cli)
+                guard let saved = try model.store.list(filter: .brief, limit: 1).first else { throw OptimizerError.noResult }
+                emit("BRIEF_SETUP trial=ok id=\(saved.id)\n\(saved.optimized)")
+            case "move":
+                let moved = try await AppMover.move(Bundle.main.bundleURL, to: SetupPaths.applications)
+                emit("BRIEF_SETUP moved=\(moved.path)")
+            default:
+                FileHandle.standardError.write(Data("Usage : --setup check|install|login|trial|move\n".utf8))
+                exit(2)
+            }
+            exit(0)
+        } catch {
+            FileHandle.standardError.write(Data("BRIEF_SETUP_ERROR \(error.localizedDescription)\n".utf8))
+            exit(1)
         }
     }
 
@@ -167,6 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         paste.isEnabled = !Paster.isTrusted
         menu.addItem(paste)
         menu.addItem(item(String(localized: "Importer l'historique Claude Code"), #selector(importHistory)))
+        menu.addItem(item(String(localized: "Assistant de configuration…"), #selector(openSetup)))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Quitter Brief"), #selector(quit), key: "q"))
     }
@@ -187,6 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openPanel() { panel.show() }
     @objc private func openSystemPrompt() { promptWindow.show() }
+    @objc private func openSetup() { setupWindow.show() }
     @objc private func openLibrary() {
         panel.show()
         if !model.showLibrary { model.toggleLibrary() }
@@ -204,6 +331,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task { await model.importHistory() }
     }
     @objc private func quit() { NSApp.terminate(nil) }
+
+    /// Le raccourci choisi ; sans choix (premier lancement), le premier libre, sans alerte.
+    private func registerInitialHotKey() {
+        if let stored = UserDefaults.standard.string(forKey: "hotkey") {
+            registerHotKey(id: stored)
+            return
+        }
+        for combo in HotKey.presets where (try? hotKey.register(combo)) != nil {
+            UserDefaults.standard.set(combo.id, forKey: "hotkey")
+            return
+        }
+    }
 
     private func registerHotKey(id: String) {
         guard let combo = HotKey.presets.first(where: { $0.id == id }) else { return }

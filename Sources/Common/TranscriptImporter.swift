@@ -20,6 +20,8 @@ enum TranscriptImporter {
 
     static func scan(root: URL = defaultRoot) throws -> [ImportedPrompt] {
         let fm = FileManager.default
+        // Claude Code jamais utilisé sur ce Mac : rien à importer, ce n'est pas une erreur.
+        guard fm.fileExists(atPath: root.path) else { return [] }
         var out: [ImportedPrompt] = []
         for projectDir in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             let dirName = projectDir.lastPathComponent

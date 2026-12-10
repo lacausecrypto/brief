@@ -75,6 +75,7 @@ struct BriefOutput: Equatable {
 
 enum OptimizerError: LocalizedError, Equatable {
     case cliNotFound
+    case notLoggedIn
     case badStreamLine(String)
     case cli(String)
     case exit(Int32, String)
@@ -83,13 +84,25 @@ enum OptimizerError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .cliNotFound: String(localized: "CLI `claude` introuvable dans le PATH du shell de connexion.")
+        case .cliNotFound: String(localized: "Claude Code n'est pas installé sur ce Mac.")
+        case .notLoggedIn: String(localized: "Claude Code n'est connecté à aucun compte.")
         case .badStreamLine(let l): String(localized: "Ligne de flux illisible : \(l)")
         case .cli(let m): String(localized: "Claude a renvoyé une erreur : \(m)")
         case .exit(let code, let err): String(localized: "`claude` s'est arrêté (code \(code)) : \(err.isEmpty ? String(localized: "sans message") : err)")
         case .noResult: String(localized: "Le flux s'est terminé sans résultat.")
         case .timeout: String(localized: "Pas de réponse depuis 60 s : appel annulé.")
         }
+    }
+
+    /// Ce que l'assistant de configuration sait réparer (installation, connexion).
+    var needsSetup: Bool { self == .cliNotFound || self == .notLoggedIn }
+
+    /// Message d'erreur du CLI (résultat ou stderr) : « Not logged in · Please run /login » et ses variantes
+    /// deviennent `.notLoggedIn`, que l'assistant répare ; le reste garde le texte du CLI.
+    static func fromCLI(_ message: String) -> OptimizerError {
+        let m = message.lowercased()
+        let auth = ["not logged in", "/login", "invalid api key", "oauth token has expired", "authentication_error"]
+        return auth.contains(where: m.contains) ? .notLoggedIn : .cli(message)
     }
 }
 
@@ -203,21 +216,10 @@ enum SystemPrompt {
     }
 }
 
-/// Le CLI `claude`, résolu une fois via le shell de connexion (une app GUI n'hérite pas du PATH).
+/// Le CLI `claude`, résolu une fois (voir `ClaudeCLI.resolve` dans ClaudeSetup.swift).
 struct ClaudeCLI: Sendable {
     let executable: URL
     let environment: [String: String]
-
-    static func resolve() async throws -> ClaudeCLI {
-        let out = try await Shell.run("/bin/zsh", ["-lc", #"printf '%s\n%s' "$(command -v claude)" "$PATH""#])
-        let lines = out.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        guard lines.count == 2, !lines[0].isEmpty, FileManager.default.isExecutableFile(atPath: lines[0]) else {
-            throw OptimizerError.cliNotFound
-        }
-        var env = ProcessInfo.processInfo.environment
-        env["PATH"] = lines[1]
-        return ClaudeCLI(executable: URL(filePath: lines[0]), environment: env)
-    }
 
     func arguments(system: String, model: BriefModel) -> [String] {
         [
@@ -297,7 +299,7 @@ final class StreamState: @unchecked Sendable {
                 do {
                     switch try StreamEvent.parse(String(decoding: line, as: UTF8.self)) {
                     case .delta(let text): continuation.yield(text)
-                    case .result(true, let text): endLocked(OptimizerError.cli(text))
+                    case .result(true, let text): endLocked(OptimizerError.fromCLI(text))
                     case .result(false, _): sawResult = true
                     case .other: break
                     }
@@ -321,7 +323,8 @@ final class StreamState: @unchecked Sendable {
         guard stdoutDone, let status, !ended else { return }
         if status != 0 {
             let message = String(decoding: errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            endLocked(OptimizerError.exit(status, message))
+            let mapped = OptimizerError.fromCLI(message)
+            endLocked(mapped == .notLoggedIn ? mapped : OptimizerError.exit(status, message))
         } else if !sawResult {
             endLocked(OptimizerError.noResult)
         } else {
@@ -342,19 +345,4 @@ final class StreamState: @unchecked Sendable {
 final class ProcessBox: @unchecked Sendable {
     let process = Process()
     func terminate() { if process.isRunning { process.terminate() } }
-}
-
-enum Shell {
-    static func run(_ path: String, _ args: [String]) async throws -> String {
-        let process = Process()
-        process.executableURL = URL(filePath: path)
-        process.arguments = args
-        let out = Pipe()
-        process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let data = try out.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
-    }
 }

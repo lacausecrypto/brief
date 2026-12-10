@@ -77,10 +77,19 @@ struct ResultPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if case .failed(let message) = model.phase {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.orange)
-                    .textSelection(.enabled)
+                HStack(alignment: .firstTextBaseline) {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.orange)
+                        .textSelection(.enabled)
+                    Spacer(minLength: 8)
+                    if model.needsSetup {
+                        Button("Réparer…") { model.onSetup() }
+                            .controlSize(.small)
+                            .buttonStyle(.borderedProminent)
+                            .tint(Theme.accent)
+                    }
+                }
             } else if model.output.prompt.isEmpty {
                 ThinkingLines()
             } else {

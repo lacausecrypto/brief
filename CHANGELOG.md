@@ -1,5 +1,15 @@
 # Changelog
 
+## Brief 1.1.0 · Assistant de configuration · 2026-12-10
+
+- **Assistant de premier lancement** : un bouton « Configurer » mène d'une installation neuve à un widget qui affiche un vrai prompt, sans terminal ni fichier à éditer. Il copie Brief dans Applications si besoin (image disque, volume en lecture seule) et relance, installe Claude Code par l'installeur officiel ou le met à jour, ouvre la connexion dans le navigateur (code manuel en secours, facturation API en option), fait un premier essai Haiku enregistré dans la bibliothèque, puis détecte le widget posé et signale les widgets masqués sur le bureau.
+- **Réglages sans question** : ouverture à la session, raccourci global (premier préréglage libre), import de l'historique ; collage direct (Accessibilité) proposé comme facultatif.
+- **« Réparer… »** : une erreur de connexion de Claude Code (non connecté, jeton expiré, clé invalide) n'est plus un message brut ; le panneau rouvre l'assistant.
+- **CLI trouvé depuis le Finder** : la recherche de `claude` lit aussi `.zshrc` (shell interactif) puis les emplacements connus (`~/.local/bin`, Homebrew, npm, bun, volta). Avant, un CLI installé par npm dans un PATH ajouté au `.zshrc` restait introuvable quand Brief était lancé hors terminal.
+- **Import sans historique** : un Mac sans `~/.claude/projects` importe zéro prompt au lieu d'afficher une erreur.
+- `--setup check|install|login|trial|move`, `--demo-setup <état>`, variables `BRIEF_HOME` et `BRIEF_APPLICATIONS_DIR`.
+- Utilisateurs existants : l'assistant ne s'ouvre que si Claude Code n'est pas prêt.
+
 ## Docs · 2026-12-10
 
 - **GIF de démo en français et en anglais** : `docs/demo-fr.gif` dans la partie française du README, `docs/demo-en.gif` dans la partie anglaise (`demo/make-gif.sh [en|fr]`).
