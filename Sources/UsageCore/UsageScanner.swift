@@ -14,9 +14,31 @@ enum UsageScanner {
     static let rulesVersion = "usage-\(UsagePricing.version)"
     static var quotaURL: URL { AppIdentity.claudeConfigDir.appending(path: "state/rate-limits.json") }
 
+    /// D'où vient le quota 5 h / 7 j. Claude Code le met en cache dans sa config globale (CLI et extensions
+    /// d'éditeur) ; la statusline ne le reçoit que dans le CLI en terminal. Le plus récent des deux gagne.
+    enum QuotaSource: Sendable {
+        /// `state/rate-limits.json`, écrit par la statusline.
+        case statusline(URL)
+        /// `cachedUsageUtilization` de `.claude.json`, tenu à jour par Claude Code.
+        case claudeCache(URL)
+
+        static var defaults: [QuotaSource] { [.statusline(quotaURL), .claudeCache(AppIdentity.claudeGlobalConfig)] }
+
+        func read() -> UsageQuota? {
+            switch self {
+            case .statusline(let url): readQuota(url)
+            case .claudeCache(let url): readCachedUsage(url)
+            }
+        }
+    }
+
+    static func latestQuota(_ sources: [QuotaSource]) -> UsageQuota? {
+        sources.compactMap { $0.read() }.max { $0.capturedAt < $1.capturedAt }
+    }
+
     @discardableResult
     static func scan(root: URL = TranscriptImporter.defaultRoot, store: UsageStore,
-                     quotaFile: URL? = quotaURL, now: Date = .now) throws -> Stats {
+                     quotaSources: [QuotaSource] = QuotaSource.defaults, now: Date = .now) throws -> Stats {
         let start = Date.now
         if try store.meta("rules") != rulesVersion {
             try store.reset()
@@ -41,7 +63,7 @@ enum UsageScanner {
         }
         try store.classifySessions(isHuman)
         try store.setMeta("last_scan", String(now.timeIntervalSince1970))
-        if let quotaFile, let quota = readQuota(quotaFile) {
+        if let quota = latestQuota(quotaSources) {
             try store.setMeta("quota", String(decoding: try JSONEncoder.usage.encode(quota), as: UTF8.self))
         }
         stats.seconds = Date.now.timeIntervalSince(start)
@@ -197,5 +219,29 @@ enum UsageScanner {
         }
         let captured = (obj["ts"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) } ?? .distantPast
         return UsageQuota(capturedAt: captured, fiveHour: window("five_hour"), sevenDay: window("seven_day"))
+    }
+
+    /// `cachedUsageUtilization` de `.claude.json` : `{fetchedAtMs, utilization: {five_hour: {utilization,
+    /// utilization_precise, resets_at (ISO 8601)}, seven_day: …}}`. Format interne de Claude Code, non documenté :
+    /// une forme inattendue donne `nil` (pas de quota affiché), jamais une valeur inventée.
+    static func readCachedUsage(_ url: URL) -> UsageQuota? {
+        guard let data = try? Data(contentsOf: url),
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let cache = root["cachedUsageUtilization"] as? [String: Any],
+              let fetched = (cache["fetchedAtMs"] as? NSNumber)?.doubleValue,
+              let usage = cache["utilization"] as? [String: Any] else { return nil }
+        func window(_ key: String) -> UsageQuota.Window? {
+            guard let w = usage[key] as? [String: Any],
+                  let pct = ((w["utilization_precise"] ?? w["utilization"]) as? NSNumber)?.doubleValue else { return nil }
+            let reset: Date? = switch w["resets_at"] {
+            case let s as String: TranscriptImporter.parseDate(s)
+            case let n as NSNumber: Date(timeIntervalSince1970: n.doubleValue)
+            default: nil
+            }
+            return .init(usedPercentage: pct, resetsAt: reset)
+        }
+        let quota = UsageQuota(capturedAt: Date(timeIntervalSince1970: fetched / 1000),
+                               fiveHour: window("five_hour"), sevenDay: window("seven_day"))
+        return quota.fiveHour == nil && quota.sevenDay == nil ? nil : quota
     }
 }

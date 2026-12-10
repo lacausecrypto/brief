@@ -19,4 +19,10 @@ enum AppIdentity {
     static var claudeConfigDir: URL {
         overrideDirectory("CLAUDE_CONFIG_DIR") ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude")
     }
+
+    /// Config globale de Claude Code : `$CLAUDE_CONFIG_DIR/.claude.json` comme le CLI, sinon `~/.claude.json`.
+    static var claudeGlobalConfig: URL {
+        overrideDirectory("CLAUDE_CONFIG_DIR")?.appending(path: ".claude.json")
+            ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude.json")
+    }
 }

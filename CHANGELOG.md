@@ -1,5 +1,11 @@
 # Changelog
 
+## Usage Claude 1.2.1 · Quota sans statusline · 2026-12-10
+
+- **Le quota s'affiche aussi depuis l'extension VS Code** : Usage Claude lit le cache que Claude Code tient à jour dans `~/.claude.json`. Avant, seul le CLI en terminal transmettait le quota (via la statusline), et le widget restait sans quota pour qui travaille dans l'éditeur.
+- Statusline et cache peuvent coexister : la valeur la plus récente gagne.
+- L'assistant ne propose plus d'« Activer » la statusline quand le quota est déjà lisible ; `--setup check` indique `cache=true|false`.
+
 ## Usage Claude 1.2.0 · Quota dans le widget · 2026-12-10
 
 - **Quota 5 h / 7 j dans chaque format du widget** : barres sous le montant du jour (petit), ligne sous le graphe à la place du cache lu (moyen), deux lignes sous l'en-tête avec l'heure du reset (grand), ligne pleine largeur (très grand). Sans quota branché, chaque format garde sa mise en page.
