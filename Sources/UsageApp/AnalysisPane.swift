@@ -238,6 +238,7 @@ private struct AnalysisKPIs: View {
 /// Filtres actifs : une pastille par dimension, ✕ pour la retirer ; Échap les retire toutes.
 private struct FilterPills: View {
     @Bindable var model: UsageModel
+    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         HStack(spacing: 5) {
@@ -255,9 +256,9 @@ private struct FilterPills: View {
                 Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
             }
             .font(.system(size: 10.5, weight: .medium))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(UsagePalette.accent(neutral))
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Theme.accent.opacity(0.14), in: .capsule)
+            .background(UsagePalette.accent(neutral).opacity(neutral ? 0.1 : 0.14), in: .capsule)
         }
         .buttonStyle(.plain)
         .help("Retirer ce filtre (Échap : tous)")
@@ -285,6 +286,7 @@ private struct AnalysisKeys: View {
 
 struct PopoverSummary: View {
     @Bindable var model: UsageModel
+    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -330,7 +332,7 @@ struct PopoverSummary: View {
                         }
                         .font(.system(size: 11.5, weight: .medium))
                         .padding(.horizontal, 10).padding(.vertical, 7)
-                        .background(Theme.accent.opacity(0.12), in: .rect(cornerRadius: Theme.inner))
+                        .background(UsagePalette.accent(neutral).opacity(neutral ? 0.08 : 0.12), in: .rect(cornerRadius: Theme.inner))
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -411,6 +413,7 @@ private struct Segmented<T: Hashable>: View {
     @Binding var selection: T
     var size: CGFloat = 11
     @Namespace private var ns
+    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         HStack(spacing: 0) {
@@ -418,11 +421,11 @@ private struct Segmented<T: Hashable>: View {
                 Button { withAnimation(Theme.spring) { selection = o } } label: {
                     Text(o[keyPath: label])
                         .font(.system(size: size, weight: selection == o ? .semibold : .regular))
-                        .foregroundStyle(selection == o ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(selection == o ? AnyShapeStyle(UsagePalette.accent(neutral)) : AnyShapeStyle(.secondary))
                         .padding(.horizontal, 9).padding(.vertical, 3)
                         .background {
                             if selection == o {
-                                Capsule().fill(Theme.accent.opacity(0.16)).matchedGeometryEffect(id: "seg", in: ns)
+                                Capsule().fill(UsagePalette.accent(neutral).opacity(neutral ? 0.12 : 0.16)).matchedGeometryEffect(id: "seg", in: ns)
                             }
                         }
                         .contentShape(.capsule)
