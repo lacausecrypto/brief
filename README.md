@@ -121,10 +121,12 @@ $B --demo idle|thinking|result|library --at x,y
 $B --setup check               # état : cli=… loggedIn=… location=… widgets=… hiddenOnDesktop=…
 $B --setup install|login|trial|move   # une étape de l'assistant, sans fenêtre
 $B --demo-setup start|install|login|trial|widget|done --at x,y
+$B --demo-widget small|medium|large --at x,y [--light]
 
 U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [jours] [--human]   # scan, puis coût et tokens par jour (comparable à ccusage)
-"$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y
+"$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y [--light]
+"$U" --demo-popover --period … [--project p] --at x,y [--light]   # popover de la barre des menus
 "$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
 "$U" --setup check               # état : location=… transcripts=… quota=absent|existing|ours cache=true|false widgets=…
 "$U" --setup quota-on|quota-off|move   # écrit dans la config Claude Code : CLAUDE_CONFIG_DIR=<dossier> pour essayer
@@ -251,10 +253,12 @@ $B --demo idle|thinking|result|library --at x,y
 $B --setup check               # state: cli=… loggedIn=… location=… widgets=… hiddenOnDesktop=…
 $B --setup install|login|trial|move   # one assistant step, no window
 $B --demo-setup start|install|login|trial|widget|done --at x,y
+$B --demo-widget small|medium|large --at x,y [--light]
 
 U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [days] [--human]    # scan, then cost and tokens per day (comparable to ccusage)
-"$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y
+"$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y [--light]
+"$U" --demo-popover --period … [--project p] --at x,y [--light]   # menu bar popover
 "$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
 "$U" --setup check               # state: location=… transcripts=… quota=absent|existing|ours cache=true|false widgets=…
 "$U" --setup quota-on|quota-off|move   # writes to Claude Code's config: CLAUDE_CONFIG_DIR=<dir> to try it

@@ -1,5 +1,12 @@
 # Changelog
 
+## Brief 1.3.0 · Usage Claude 1.3.0 · Encre neutre · 2026-12-11
+
+- **Plus de bleu dans les widgets ni dans le popover de la barre des menus** : l'accent `#64d2ff` et la série Opus passent en encre neutre (blanc en mode sombre, noir ou anthracite en mode clair). Opus reste distinct du gris d'« Autres ». Jaune, rouge et les autres modèles gardent leurs couleurs. La fenêtre Analyse garde son accent.
+- **Widget Brief** : les prompts ne s'affichent plus en lien bleu centré mais en texte aligné à gauche, séparés par un filet. Le widget montre autant de prompts entiers que sa hauteur en tient (jusqu'à 8 en grand), et le petit format affiche une ligne de plus.
+- **Widget Usage Claude** : les dates du format moyen ne se chevauchent plus, les graduations perdent leurs décimales inutiles (« 50 $ » au lieu de « 50,0 $ », dans l'app aussi), et le grand format donne sa hauteur libre au graphe des modèles.
+- `--demo-widget` pour Brief, `--demo-popover` pour Usage Claude et `--light` sur les deux, pour capturer les rendus.
+
 ## Brief 1.2.0 · Orbe de réflexion · 2026-12-10
 
 - **Orbe animée pendant la réflexion** : dans la barre de saisie, l'icône ✦ qui pulsait laisse place à une orbe en pointillés le temps de la réponse. Elle module un contour (cercle → triangle → carré) pendant que Brief structure l'idée, puis passe en ruban ondulant quand le prompt s'écrit. Encre claire ou sombre selon l'apparence du système ; une image fixe si « Réduire les animations » est activé.

@@ -346,3 +346,15 @@ final class UsageQuotaSourceTests: XCTestCase {
         XCTAssertNil(UsageScanner.latestQuota([.statusline(dir.appending(path: "rien.json"))]))
     }
 }
+
+final class UsageFormatTests: XCTestCase {
+    /// Graduations : « 50 $ » et non « 50,0 $ » ; une valeur non entière garde la précision de `money`.
+    func testAxisMoneyDropsUselessDecimals() {
+        XCTAssertEqual(Fmt.money(50).filter(\.isNumber), "500")
+        XCTAssertEqual(Fmt.axisMoney(50).filter(\.isNumber), "50")
+        XCTAssertEqual(Fmt.axisMoney(5).filter(\.isNumber), "5")
+        XCTAssertEqual(Fmt.axisMoney(0).filter(\.isNumber), "0")
+        XCTAssertEqual(Fmt.axisMoney(2.5), Fmt.money(2.5))
+        XCTAssertEqual(Fmt.axisMoney(-50), "−" + Fmt.axisMoney(50))
+    }
+}

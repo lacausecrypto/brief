@@ -121,8 +121,9 @@ extension Fmt {
 /// Axes partagés des graphes temporels : grille discrète, valeurs à droite, dates en bas.
 struct TimeAxes: ViewModifier {
     let report: UsageReport
-    var y: (Double) -> String = { Fmt.money($0) }
+    var y: (Double) -> String = { Fmt.axisMoney($0) }
     var showX = true
+    var xLabels = 5
 
     func body(content: Content) -> some View {
         content
@@ -134,7 +135,7 @@ struct TimeAxes: ViewModifier {
             }
             .chartXAxis {
                 if showX {
-                    AxisMarks(values: .automatic(desiredCount: 5)) { _ in
+                    AxisMarks(values: .automatic(desiredCount: xLabels)) { _ in
                         AxisValueLabel(format: xFormat).font(.system(size: 8.5))
                     }
                 }
@@ -182,6 +183,7 @@ func stackSegments(_ buckets: [UsageBucket], keys: [String], normalized: Bool = 
 struct CumulativeChart: View {
     let report: UsageReport
     var hover = ChartHover.none
+    @Environment(\.neutralInk) private var neutral
 
     private struct Point: Identifiable {
         let date: Date
@@ -224,9 +226,9 @@ struct CumulativeChart: View {
         Chart {
             ForEach(cur) { p in
                 AreaMark(x: .value("Date", p.date), y: .value("Cumul", p.value), series: .value("Série", p.series))
-                    .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.28), Theme.accent.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(LinearGradient(colors: [UsagePalette.accent(neutral).opacity(0.28), UsagePalette.accent(neutral).opacity(0.02)], startPoint: .top, endPoint: .bottom))
                 LineMark(x: .value("Date", p.date), y: .value("Cumul", p.value), series: .value("Série", p.series))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(UsagePalette.accent(neutral))
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
             }
             ForEach(prev) { p in
@@ -236,13 +238,13 @@ struct CumulativeChart: View {
             }
             if let proj, let last = cur.last {
                 LineMark(x: .value("Date", last.date), y: .value("Cumul", last.value), series: .value("Série", "Projection"))
-                    .foregroundStyle(Theme.accent.opacity(0.8))
+                    .foregroundStyle(UsagePalette.accent(neutral).opacity(0.8))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 LineMark(x: .value("Date", proj.end), y: .value("Cumul", proj.value), series: .value("Série", "Projection"))
-                    .foregroundStyle(Theme.accent.opacity(0.8))
+                    .foregroundStyle(UsagePalette.accent(neutral).opacity(0.8))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 PointMark(x: .value("Date", proj.end), y: .value("Cumul", proj.value))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(UsagePalette.accent(neutral))
                     .symbolSize(18)
             }
             if let b = hovered {
@@ -282,7 +284,7 @@ struct CumulativeChart: View {
         let upTo = report.buckets.filter { $0.start <= b.start }
         let cum = upTo.reduce(0) { $0 + $1.cost }
         let prevCum = upTo.reduce(0) { $0 + $1.previousCost }
-        var rows: [ChartTooltip.Row] = [.init(color: Theme.accent, label: String(localized: "Cumul"), value: Fmt.money(cum))]
+        var rows: [ChartTooltip.Row] = [.init(color: UsagePalette.accent(neutral), label: String(localized: "Cumul"), value: Fmt.money(cum))]
         if report.previousCost != nil {
             rows.append(.init(color: .secondary, label: String(localized: "Période précédente"), value: Fmt.money(prevCum), dashed: true))
             rows.append(.init(label: String(localized: "Écart"), value: Fmt.signedMoney(cum - prevCum)))

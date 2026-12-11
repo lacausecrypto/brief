@@ -26,6 +26,8 @@ final class WidgetDemoWindow {
             exit(1)
         }
         let size = Self.size(family)
+        // Apparence claire pour toute l'app, avant le premier rendu : la poser sur la fenêtre après coup laisse des restes sombres.
+        if CommandLine.arguments.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
         let margin = Theme.margin
         let root = UsageWidgetContent(report: report, family: family)
             .padding(14)
@@ -40,6 +42,40 @@ final class WidgetDemoWindow {
         window.hasShadow = false
         window.level = .floating
         window.contentView = NSHostingView(rootView: root)
+        let screenH = NSScreen.screens[0].frame.height
+        window.setFrameTopLeftPoint(CGPoint(x: origin.x, y: screenH - origin.y))
+        window.orderFrontRegardless()
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            let f = self.window.frame
+            print("USAGE_RECT=\(Int(f.minX)),\(Int(screenH - f.maxY)),\(Int(f.width)),\(Int(f.height))")
+            fflush(stdout)
+        }
+    }
+}
+
+/// `--demo-popover [--period …] [--project …] [--at x,y] [--light]` : le contenu du popover de la barre des menus
+/// dans une fenêtre de verre, sur les vraies données, pour les captures.
+@MainActor
+final class PopoverDemoWindow {
+    private let window: NSPanel
+
+    init(model: UsageModel, origin: CGPoint) {
+        // Apparence claire pour toute l'app, avant le premier rendu : la poser sur la fenêtre après coup laisse des restes sombres.
+        if CommandLine.arguments.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
+        let margin = Theme.margin
+        let root = UsageRootView(model: model)
+            .glassEffect(.regular, in: .rect(cornerRadius: Theme.radius))
+            .padding(margin)
+        let host = NSHostingView(rootView: root)
+        let size = host.fittingSize
+        window = NSPanel(contentRect: NSRect(origin: .zero, size: size),
+                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.hasShadow = false
+        window.level = .floating
+        window.contentView = host
         let screenH = NSScreen.screens[0].frame.height
         window.setFrameTopLeftPoint(CGPoint(x: origin.x, y: screenH - origin.y))
         window.orderFrontRegardless()

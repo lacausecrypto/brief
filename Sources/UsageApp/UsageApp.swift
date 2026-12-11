@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let popover = NSPopover()
     private var statusItem: NSStatusItem!
     private var widgetDemo: WidgetDemoWindow?
+    private var popoverDemo: PopoverDemoWindow?
     private var analysis: AnalysisWindowController?
     private let setup = UsageSetupModel()
     private var setupWindow: SetupWindow!
@@ -66,6 +67,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let period: UsagePeriod = switch value("--period") { case "day": .day; case "month": .month; case "quarter": .quarter; case "half": .half; default: .week }
             let at = value("--at")?.split(separator: ",").compactMap { Double($0) } ?? [200, 200]
             widgetDemo = WidgetDemoWindow(family: family, period: period, origin: CGPoint(x: at[0], y: at[1]))
+            return
+        }
+
+        if args.contains("--demo-popover") {
+            func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+            model.persists = false
+            model.period = switch value("--period") { case "day": .day; case "month": .month; case "quarter": .quarter; case "half": .half; default: .week }
+            if let p = value("--project") { model.filter.project = p }
+            model.refresh()
+            let at = value("--at")?.split(separator: ",").compactMap { Double($0) } ?? [120, 80]
+            popoverDemo = PopoverDemoWindow(model: model, origin: CGPoint(x: at[0], y: at[1]))
             return
         }
 

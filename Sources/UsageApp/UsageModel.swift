@@ -106,12 +106,13 @@ final class UsageModel {
     }
 }
 
-/// Contenu du popover de la barre des menus.
+/// Contenu du popover de la barre des menus : encre neutre, comme le widget (la fenêtre Analyse garde l'accent).
 struct UsageRootView: View {
     @Bindable var model: UsageModel
 
     var body: some View {
         PopoverSummary(model: model)
+            .environment(\.neutralInk, true)
             .padding(16)
             .frame(width: 600)
             .overlay(alignment: .bottom) {

@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let promptWindow = SystemPromptWindow()
     private var setup: SetupModel!
     private var setupWindow: SetupWindow!
+    private var widgetDemo: WidgetDemoWindow?
 
     static func main() {
         let app = NSApplication.shared
@@ -51,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.setupWindow.show()
         }
         let args = CommandLine.arguments
-        let cliMode = ["--import", "--optimize", "--demo", "--demo-prompt", "--setup", "--demo-setup"].contains(where: args.contains)
+        let cliMode = ["--import", "--optimize", "--demo", "--demo-prompt", "--setup", "--demo-setup", "--demo-widget"].contains(where: args.contains)
         if !cliMode {
             // Les modes CLI tournent à côté de l'app installée : ni raccourci ni icône en double.
             registerInitialHotKey()
@@ -61,6 +62,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = args.firstIndex(of: "--setup"), i + 1 < args.count {
             let action = args[i + 1]
             Task { await runSetupCommand(action) }
+            return
+        }
+        if let demo = WidgetDemoWindow.fromArguments() {
+            widgetDemo = WidgetDemoWindow(family: demo.family, origin: demo.origin)
             return
         }
         if let demo = SetupDemo.fromArguments() {
