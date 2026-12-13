@@ -1,5 +1,22 @@
 # Changelog
 
+## Usage Claude 1.4.0 · Prévision · 2026-12-13
+
+- **Onglet « Prévision » (⌘2)** : le cumul réel jusqu'à la fin de la période calendaire (journée en pas horaire, semaine, mois, trimestre), avec en regard la trajectoire attendue en début de période, la médiane prévue et une fourchette à 80 %. Le modèle combine un rythme pondéré (demi-vie 7 j), le profil des jours de la semaine et 2 000 tirages par blocs de 7 jours, à graine fixe : deux rafraîchissements donnent le même chiffre.
+- **Indicateurs** : fin prévue et fourchette, réel et attendu à ce jour, écart au plan, rythme actuel. Un **budget mensuel en $**, facultatif et partagé avec le widget, donne le reste, les $/jour possibles, le risque de dépassement et sa date.
+- **Rejeu à 7 jours** : chaque prévision passée est refaite avec les seules données de son jour, puis confrontée au réel (erreur moyenne, part dans la fourchette, biais). Un second graphe montre la **convergence** de la fin prévue.
+- **Quotas 5 h / 7 j projetés** jusqu'au reset, avec l'heure du franchissement de 100 % (en « Tout », sans filtre).
+- **Rafraîchissement** : la fenêtre Analyse surveille les transcripts (FSEvents, 10 s) tant qu'elle est ouverte. Le bouton ↻ ou ⌘R force le recalcul, et l'heure du dernier calcul est affichée.
+- **Alertes (désactivées par défaut)** : une notification par mois budgétaire ou fenêtre de quota en cas de dépassement constaté ou projeté. Le montant de la barre des menus passe en jaune ou en rouge.
+- Vue d'ensemble, popover et widget : la légende du cumul annonce la fin de mois prévue, et le pointillé suit la même médiane.
+- **Fenêtre Analyse refondue** :
+  - en tête, une bande de huit chiffres et le quota en ligne ;
+  - Vue d'ensemble : répartition du coût en anneaux, tendance sur 8 semaines, rythme par heure et par jour ;
+  - Sessions : distribution, concentration et chronologie ;
+  - Cache : cascade de l'effet du cache, économie nette, taux de cache, volume face au prix ;
+  - Projets : treemap, tableau et part principal/subagents.
+- `--demo-analysis forecast` et `--budget N` pour les captures.
+
 ## Brief 1.3.0 · Usage Claude 1.3.0 · Encre neutre · 2026-12-11
 
 - **Plus de bleu dans les widgets ni dans le popover de la barre des menus** : l'accent `#64d2ff` et la série Opus passent en encre neutre (blanc en mode sombre, noir ou anthracite en mode clair). Opus reste distinct du gris d'« Autres ». Jaune, rouge et les autres modèles gardent leurs couleurs. La fenêtre Analyse garde son accent.

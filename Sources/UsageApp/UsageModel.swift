@@ -2,14 +2,16 @@ import AppKit
 import Observation
 import ServiceManagement
 import SwiftUI
+import UserNotifications
 import WidgetKit
 
 enum AnalysisTab: CaseIterable, Sendable {
-    case overview, sessions, cache, projects
+    case overview, forecast, sessions, cache, projects
 
     var label: String {
         switch self {
         case .overview: String(localized: "Vue d'ensemble")
+        case .forecast: String(localized: "Prévision")
         case .sessions: String(localized: "Sessions")
         case .cache: String(localized: "Cache et tokens")
         case .projects: String(localized: "Projets")
@@ -20,7 +22,33 @@ enum AnalysisTab: CaseIterable, Sendable {
 @MainActor @Observable
 final class UsageModel {
     var report: UsageReport?
-    var tab: AnalysisTab = .overview
+    /// L'onglet Prévision demande le rejeu et la convergence, calculés à la demande.
+    var tab: AnalysisTab = .overview { didSet { if tab == .forecast, oldValue != .forecast, let report { computeForecast(report) } } }
+    /// Prévision de l'horizon calendaire de la période ; `nil` sur un jour filtré ou avec moins de 3 jours d'historique.
+    var forecast: UsageForecast?
+    /// Quotas projetés jusqu'à leur reset : périmètre « Tout » sans filtre seulement (le quota compte tout).
+    var quotaForecasts: [QuotaForecast] = []
+    var computedAt: Date?
+    var scanning = false
+    var monthlyBudget: Double? = UsageSettings.monthlyBudget {
+        didSet {
+            guard oldValue != monthlyBudget, persists else { return }
+            UsageSettings.monthlyBudget = monthlyBudget
+            WidgetCenter.shared.reloadTimelines(ofKind: UsageSettings.widgetKind)
+            evaluateAlerts()
+        }
+    }
+    var forecastAlerts: Bool = UsageSettings.forecastAlerts {
+        didSet {
+            guard oldValue != forecastAlerts, persists else { return }
+            UsageSettings.forecastAlerts = forecastAlerts
+            if forecastAlerts { requestNotifications() }
+            evaluateAlerts()
+        }
+    }
+    /// Niveau le plus haut des dépassements projetés (teinte de la barre des menus) ; `.normal` sans alertes.
+    var alertLevel = UsageQuota.Gauge.Level.normal
+    var alerts: [ForecastAlert] = []
     /// Filtre croisé : un clic sur un projet, un modèle ou un jour filtre toute la fenêtre.
     var filter = UsageFilter() { didSet { if oldValue != filter { refresh() } } }
     /// Date survolée, partagée par tous les graphes temporels ; l'infobulle ne s'affiche que dans `activeChart`.
@@ -34,6 +62,7 @@ final class UsageModel {
     @ObservationIgnored var persists = true
     @ObservationIgnored var onReport: (UsageReport) -> Void = { _ in }
     @ObservationIgnored var onOpenAnalysis: () -> Void = {}
+    @ObservationIgnored var onAlertLevel: (UsageQuota.Gauge.Level) -> Void = { _ in }
     @ObservationIgnored private var store: UsageStore?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 
@@ -42,9 +71,10 @@ final class UsageModel {
             if store == nil { store = try UsageStore.openDefault() }
             let r = try store!.report(period: period, scope: scope, filter: filter)
             if report != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                withAnimation(.snappy(duration: 0.28)) { report = r }
+                withAnimation(.snappy(duration: 0.28)) { report = r; computeForecast(r) }
             } else {
                 report = r
+                computeForecast(r)
             }
             // La barre des menus montre le coût du jour, jamais un coût filtré.
             if filter.isEmpty { onReport(r) }
@@ -58,16 +88,84 @@ final class UsageModel {
         refresh()
     }
 
-    /// Scan incrémental hors du thread principal, puis rafraîchit la vue et le widget.
-    func scan() async {
+    /// Scan incrémental hors du thread principal, puis rafraîchit la vue et, sauf pour la surveillance
+    /// de la fenêtre Analyse (toutes les 10 s au plus), le widget.
+    func scan(widget: Bool = true) async {
+        guard !scanning else { return }
+        scanning = true
+        defer { scanning = false }
         do {
             try await Task.detached(priority: .utility) {
                 let store = try UsageStore.openDefault()
                 try UsageScanner.scan(store: store)
             }.value
             refresh()
-            WidgetCenter.shared.reloadTimelines(ofKind: UsageSettings.widgetKind)
+            evaluateAlerts()
+            if widget { WidgetCenter.shared.reloadTimelines(ofKind: UsageSettings.widgetKind) }
         } catch { flash(String(localized: "Scan : \(error.localizedDescription)")) }
+    }
+
+    private func computeForecast(_ r: UsageReport) {
+        let input = r.forecastInput
+        forecast = r.filter.day == nil ? UsageForecast.make(input, horizon: ForecastHorizon(r.period), detail: tab == .forecast) : nil
+        let gauges = r.scope == .all && r.filter.isEmpty ? r.quota?.gauges(now: r.now) ?? [] : []
+        quotaForecasts = gauges.compactMap { QuotaForecast.make($0, input: input) }
+        computedAt = r.now
+    }
+
+    // MARK: Alertes
+
+    /// Budget sur le mois calendaire et quotas, toujours sur tout l'usage sans filtre : ni la période ni le
+    /// périmètre affichés ne changent ce qui est notifié.
+    func evaluateAlerts() {
+        guard persists else { return }
+        guard forecastAlerts else {
+            alerts = []
+            return setAlertLevel(.normal)
+        }
+        do {
+            if store == nil { store = try UsageStore.openDefault() }
+            let r = try store!.report(period: .month, scope: .all)
+            let input = r.forecastInput
+            let quotas = (r.quota?.gauges(now: r.now) ?? []).compactMap { QuotaForecast.make($0, input: input) }
+            let alerts = ForecastAlert.evaluate(month: UsageForecast.make(input, horizon: .month, detail: false),
+                                                monthlyBudget: monthlyBudget, quotas: quotas, calendar: r.calendar)
+            self.alerts = alerts
+            setAlertLevel(alerts.contains { $0.level == .critical } ? .critical : alerts.isEmpty ? .normal : .warning)
+            notify(alerts)
+        } catch { flash(String(localized: "Prévision : \(error.localizedDescription)")) }
+    }
+
+    private func setAlertLevel(_ level: UsageQuota.Gauge.Level) {
+        alertLevel = level
+        onAlertLevel(level)
+    }
+
+    /// Une notification par clé (mois budgétaire, fenêtre de quota) : un rafraîchissement ne la répète pas.
+    private func notify(_ alerts: [ForecastAlert]) {
+        let defaults = UserDefaults.standard
+        let (fresh, sent) = ForecastAlert.unsent(alerts, sent: defaults.stringArray(forKey: "forecast.notified") ?? [])
+        guard !fresh.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        for a in fresh {
+            let content = UNMutableNotificationContent()
+            content.title = a.title
+            content.body = a.body
+            center.add(UNNotificationRequest(identifier: a.key, content: content, trigger: nil)) { [weak self] error in
+                guard let error else { return }
+                Task { @MainActor in self?.flash(String(localized: "Notification : \(error.localizedDescription)")) }
+            }
+        }
+        defaults.set(sent, forKey: "forecast.notified")
+    }
+
+    private func requestNotifications() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] granted, error in
+            Task { @MainActor in
+                if let error { self?.flash(String(localized: "Notifications : \(error.localizedDescription)")) }
+                else if !granted { self?.flash(String(localized: "Notifications refusées : seule la barre des menus change de couleur")) }
+            }
+        }
     }
 
     private func settingsChanged(_ changed: Bool) {
@@ -112,7 +210,6 @@ struct UsageRootView: View {
 
     var body: some View {
         PopoverSummary(model: model)
-            .environment(\.neutralInk, true)
             .padding(16)
             .frame(width: 600)
             .overlay(alignment: .bottom) {

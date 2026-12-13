@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    " · au départ %@ / j" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · initially %@/day"
+          }
+        }
+      }
+    },
+    " · clic : détail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · click for details"
+          }
+        }
+      }
+    },
     "$" : {
       "localizations" : {
         "en" : {
@@ -11,12 +31,42 @@
         }
       }
     },
+    "$ / Mtok" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "$ / Mtok"
+          }
+        }
+      }
+    },
     "$ / appel" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "$ / call"
+          }
+        }
+      }
+    },
+    "$ / session" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "$ / session"
+          }
+        }
+      }
+    },
+    "%@ / Mtok" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / Mtok"
           }
         }
       }
@@ -41,12 +91,48 @@
         }
       }
     },
+    "%@ / j possibles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/day available"
+          }
+        }
+      }
+    },
+    "%@ : 100 %% avant le reset" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 100 %% before the reset"
+          }
+        }
+      }
+    },
     "%@ agents" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ agents"
+          }
+        }
+      }
+    },
+    "%@ dépensés sur %@, depuis le %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ spent of %2$@ since %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ dépensés sur %2$@, depuis le %3$@"
           }
         }
       }
@@ -61,32 +147,22 @@
         }
       }
     },
-    "%@ lus" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ read"
-          }
-        }
-      }
-    },
-    "%@ lus − écritures" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ read − writes"
-          }
-        }
-      }
-    },
     "%@ ne peut pas le détecter sur ce Mac." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ can't detect it on this Mac."
+          }
+        }
+      }
+    },
+    "%@ subagents" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ subagents"
           }
         }
       }
@@ -107,6 +183,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ is running from the disk image: it must be copied to Applications for the widget to appear."
+          }
+        }
+      }
+    },
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
           }
         }
       }
@@ -159,22 +251,22 @@
         }
       }
     },
+    "%@ · aire = coût · bandes = modèles · clic : filtrer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · area = cost · bands = models · click: filter"
+          }
+        }
+      }
+    },
     "%@ · appels × coût, échelles log · taille = pic de contexte · clic : copie la reprise" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · calls × cost, log scales · size = peak context · click copies the resume command"
-          }
-        }
-      }
-    },
-    "%@ · clic : filtrer" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · click to filter"
           }
         }
       }
@@ -191,6 +283,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · ctx moyen %2$@"
+          }
+        }
+      }
+    },
+    "%@ évités" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ avoided"
+          }
+        }
+      }
+    },
+    "%@ → ≈ %@ au reset (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ → ≈ %2$@ at reset (%3$@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ → ≈ %2$@ au reset (%3$@)"
           }
         }
       }
@@ -272,12 +390,38 @@
         }
       }
     },
+    "%lld h – %lld h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h – %lld h"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld h – %2$lld h"
+          }
+        }
+      }
+    },
     "%lld j" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld d"
+          }
+        }
+      }
+    },
+    "%lld j actifs sur 26 semaines" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld active days over 26 weeks"
           }
         }
       }
@@ -388,6 +532,32 @@
         }
       }
     },
+    "%lld prévisions · erreur moy. %@ · %@ dans la fourchette (cible 80 %%) · biais %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld forecasts · mean error %2$@ · %3$@ within range (target 80 %%) · bias %4$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld prévisions · erreur moy. %2$@ · %3$@ dans la fourchette (cible 80 %%) · biais %4$@"
+          }
+        }
+      }
+    },
+    "%lld semaines · trait : moyenne sur 4 semaines · pâle : hors période" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weeks · line: 4-week average · faded: outside period"
+          }
+        }
+      }
+    },
     "%lld sessions" : {
       "localizations" : {
         "en" : {
@@ -438,6 +608,26 @@
         }
       }
     },
+    "10 %% des sessions = %@ du coût" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 %% of sessions = %@ of cost"
+          }
+        }
+      }
+    },
+    "100 %% vers %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 %% around %@"
+          }
+        }
+      }
+    },
     "180 j" : {
       "localizations" : {
         "en" : {
@@ -454,16 +644,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "24 h"
-          }
-        }
-      }
-    },
-    "26 semaines · clic : filtrer le jour" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "26 weeks · click a day to filter"
           }
         }
       }
@@ -518,6 +698,22 @@
         }
       }
     },
+    "80 %% de chances entre %@ et %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "80 %% chance between %1$@ and %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "80 %% de chances entre %1$@ et %2$@"
+          }
+        }
+      }
+    },
     "90 j" : {
       "localizations" : {
         "en" : {
@@ -568,6 +764,26 @@
         }
       }
     },
+    "Alertes activées" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts on"
+          }
+        }
+      }
+    },
+    "Alertes désactivées" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts off"
+          }
+        }
+      }
+    },
     "Analyse complète" : {
       "localizations" : {
         "en" : {
@@ -608,6 +824,16 @@
         }
       }
     },
+    "Appels / session" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls / session"
+          }
+        }
+      }
+    },
     "Appels > 220k" : {
       "localizations" : {
         "en" : {
@@ -624,6 +850,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Setup Assistant…"
+          }
+        }
+      }
+    },
+    "Attendu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected"
+          }
+        }
+      }
+    },
+    "Attendu au départ" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Initially expected"
+          }
+        }
+      }
+    },
+    "Attendu à ce jour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected to date"
+          }
+        }
+      }
+    },
+    "Au rythme actuel, atteint vers %@ ; reset %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the current pace, reached around %1$@; resets %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Au rythme actuel, atteint vers %1$@ ; reset %2$@"
           }
         }
       }
@@ -819,6 +1091,46 @@
         }
       }
     },
+    "Budget" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget"
+          }
+        }
+      }
+    },
+    "Budget mensuel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly budget"
+          }
+        }
+      }
+    },
+    "Budget mensuel : dépassement projeté" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly budget: overrun projected"
+          }
+        }
+      }
+    },
+    "Budget mensuel dépassé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly budget exceeded"
+          }
+        }
+      }
+    },
     "C'est fait" : {
       "localizations" : {
         "en" : {
@@ -869,16 +1181,6 @@
         }
       }
     },
-    "Cache évité (net)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Net cache savings"
-          }
-        }
-      }
-    },
     "Calendrier" : {
       "localizations" : {
         "en" : {
@@ -895,6 +1197,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This version of Claude Code is too old."
+          }
+        }
+      }
+    },
+    "Chronologie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timeline"
+          }
+        }
+      }
+    },
+    "Classe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bin"
           }
         }
       }
@@ -1079,6 +1401,16 @@
         }
       }
     },
+    "Concentration" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concentration"
+          }
+        }
+      }
+    },
     "Configuration…" : {
       "localizations" : {
         "en" : {
@@ -1159,6 +1491,16 @@
         }
       }
     },
+    "Consommé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used"
+          }
+        }
+      }
+    },
     "Conteneur App Group indisponible : %@" : {
       "localizations" : {
         "en" : {
@@ -1195,6 +1537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Context reread per call"
+          }
+        }
+      }
+    },
+    "Convergence" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convergence"
           }
         }
       }
@@ -1289,6 +1641,16 @@
         }
       }
     },
+    "Coût cumulé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cumulative cost"
+          }
+        }
+      }
+    },
     "Coût par appel" : {
       "localizations" : {
         "en" : {
@@ -1349,6 +1711,16 @@
         }
       }
     },
+    "Dans la fourchette · écart %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Within range · gap %@"
+          }
+        }
+      }
+    },
     "Dans la tranche" : {
       "localizations" : {
         "en" : {
@@ -1369,6 +1741,16 @@
         }
       }
     },
+    "Distribution" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distribution"
+          }
+        }
+      }
+    },
     "Durée" : {
       "localizations" : {
         "en" : {
@@ -1385,6 +1767,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start"
+          }
+        }
+      }
+    },
+    "Dépassement possible : voir Analyse › Prévision" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Possible overrun: see Analysis › Forecast"
+          }
+        }
+      }
+    },
+    "Dépassement prévu vers le %@ · probabilité %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overrun expected around %1$@ · probability %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dépassement prévu vers le %1$@ · probabilité %2$@"
+          }
+        }
+      }
+    },
+    "Dépassé le %@ de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exceeded on %1$@ by %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dépassé le %1$@ de %2$@"
+          }
+        }
+      }
+    },
+    "Effet du cache" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache effect"
           }
         }
       }
@@ -1500,6 +1934,36 @@
         }
       }
     },
+    "Fin %@ prévue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast end of %@"
+          }
+        }
+      }
+    },
+    "Fin prévue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast end"
+          }
+        }
+      }
+    },
+    "Fourchette 80 %" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "80 % range"
+          }
+        }
+      }
+    },
     "Handoff" : {
       "localizations" : {
         "en" : {
@@ -1520,6 +1984,16 @@
         }
       }
     },
+    "Heure locale, sur %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local time, over %@"
+          }
+        }
+      }
+    },
     "Historique de Claude Code" : {
       "localizations" : {
         "en" : {
@@ -1536,6 +2010,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code history found: everything is read on this Mac, nothing is sent."
+          }
+        }
+      }
+    },
+    "Hors fourchette · écart %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out of range · gap %@"
           }
         }
       }
@@ -1612,16 +2096,26 @@
     },
     "Impossible de copier %@ dans Applications : %@" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't copy %1$@ to Applications: %2$@"
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Impossible de copier %1$@ dans Applications : %2$@"
           }
-        },
+        }
+      }
+    },
+    "Indicateurs" : {
+      "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't copy %1$@ to Applications: %2$@"
+            "value" : "Indicators"
           }
         }
       }
@@ -1682,6 +2176,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Whole day"
+          }
+        }
+      }
+    },
+    "Jours actifs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active days"
           }
         }
       }
@@ -1902,12 +2406,52 @@
         }
       }
     },
+    "Modèles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Models"
+          }
+        }
+      }
+    },
+    "Moyenne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average"
+          }
+        }
+      }
+    },
     "Moyenne / appel" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Average / call"
+          }
+        }
+      }
+    },
+    "Moyenne 4 sem." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4-wk average"
+          }
+        }
+      }
+    },
+    "Moyenne par jour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average per day"
           }
         }
       }
@@ -1922,12 +2466,72 @@
         }
       }
     },
+    "Médiane prévue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast median"
+          }
+        }
+      }
+    },
     "Net" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Net"
+          }
+        }
+      }
+    },
+    "Niveau" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level"
+          }
+        }
+      }
+    },
+    "Notification : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notification: %@"
+          }
+        }
+      }
+    },
+    "Notification au dépassement projeté du budget ou du quota, montant de la barre des menus en couleur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify when the budget or quota is projected to be exceeded, tint the menu bar amount"
+          }
+        }
+      }
+    },
+    "Notifications : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications: %@"
+          }
+        }
+      }
+    },
+    "Notifications refusées : seule la barre des menus change de couleur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications denied: only the menu bar changes colour"
           }
         }
       }
@@ -2042,12 +2646,52 @@
         }
       }
     },
+    "Part" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        }
+      }
+    },
+    "Part de la période" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share of period"
+          }
+        }
+      }
+    },
     "Part des subagents" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subagent share"
+          }
+        }
+      }
+    },
+    "Part du coût" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share of cost"
+          }
+        }
+      }
+    },
+    "Pas de prévision sur un jour filtré." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No forecast on a filtered day."
           }
         }
       }
@@ -2082,6 +2726,16 @@
         }
       }
     },
+    "Pas encore de prévision : il faut au moins 3 jours d'historique." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No forecast yet: at least 3 days of history are needed."
+          }
+        }
+      }
+    },
     "Pas encore de quota : Claude Code le garde en cache après une session, ou le transmet à sa statusline. Activer y branche Usage Claude ; ta statusline actuelle reste affichée." : {
       "localizations" : {
         "en" : {
@@ -2098,6 +2752,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not installed yet. Brief installs it for you (about 1 min)."
+          }
+        }
+      }
+    },
+    "Payé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid"
           }
         }
       }
@@ -2128,6 +2792,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peak context"
+          }
+        }
+      }
+    },
+    "Plafond" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cap"
           }
         }
       }
@@ -2188,6 +2862,16 @@
         }
       }
     },
+    "Prix effectif" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effective price"
+          }
+        }
+      }
+    },
     "Projection +%@ : ≈ %@" : {
       "localizations" : {
         "en" : {
@@ -2200,6 +2884,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Projection +%1$@ : ≈ %2$@"
+          }
+        }
+      }
+    },
+    "Projet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project"
           }
         }
       }
@@ -2220,6 +2914,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Projects"
+          }
+        }
+      }
+    },
+    "Projets en chiffres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projects in numbers"
           }
         }
       }
@@ -2250,6 +2954,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "System prompt…"
+          }
+        }
+      }
+    },
+    "Prévision" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast"
+          }
+        }
+      }
+    },
+    "Prévision : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast: %@"
+          }
+        }
+      }
+    },
+    "Prévision · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast · %@"
+          }
+        }
+      }
+    },
+    "Prévu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast"
+          }
+        }
+      }
+    },
+    "Prévu (médiane)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast (median)"
           }
         }
       }
@@ -2334,12 +3088,72 @@
         }
       }
     },
+    "Quota 5 h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 h quota"
+          }
+        }
+      }
+    },
     "Quota 5 h / 7 j" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "5 h / 7 d Quota"
+          }
+        }
+      }
+    },
+    "Quota 5 h projeté" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected 5 h quota"
+          }
+        }
+      }
+    },
+    "Quota 7 j" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 d quota"
+          }
+        }
+      }
+    },
+    "Quota 7 j projeté" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected 7 d quota"
+          }
+        }
+      }
+    },
+    "Quota projeté : le quota compte tout l'usage, passez en « Tout » sans filtre." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected quota: the quota counts all usage, switch to “All” with no filter."
+          }
+        }
+      }
+    },
+    "Quota projeté : pas de relevé de quota en cours (assistant de configuration)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected quota: no current quota reading (setup assistant)."
           }
         }
       }
@@ -2464,6 +3278,42 @@
         }
       }
     },
+    "Rejeu à 7 jours" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7-day backtest"
+          }
+        }
+      }
+    },
+    "Rescanner les transcripts et recalculer (⌘R)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rescan transcripts and recompute (⌘R)"
+          }
+        }
+      }
+    },
+    "Reste %@ · %@ · risque %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ left · %2$@ · risk %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reste %1$@ · %2$@ · risque %3$@"
+          }
+        }
+      }
+    },
     "Retirer" : {
       "localizations" : {
         "en" : {
@@ -2514,6 +3364,36 @@
         }
       }
     },
+    "Rythme" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rhythm"
+          }
+        }
+      }
+    },
+    "Rythme actuel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current pace"
+          }
+        }
+      }
+    },
+    "Rythme pondéré : %@ / j" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weighted pace: %@/day"
+          }
+        }
+      }
+    },
     "Rythme récent" : {
       "localizations" : {
         "en" : {
@@ -2540,6 +3420,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recent"
+          }
+        }
+      }
+    },
+    "Réel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actual"
+          }
+        }
+      }
+    },
+    "Réel à ce jour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actual to date"
           }
         }
       }
@@ -2584,6 +3484,16 @@
         }
       }
     },
+    "Répartition du coût" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost breakdown"
+          }
+        }
+      }
+    },
     "Rétablir" : {
       "localizations" : {
         "en" : {
@@ -2600,6 +3510,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restore default"
+          }
+        }
+      }
+    },
+    "Sans budget, seul le quota sert de seuil." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a budget, only the quota is used as a threshold."
           }
         }
       }
@@ -2650,6 +3570,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Segment"
+          }
+        }
+      }
+    },
+    "Semaine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week"
+          }
+        }
+      }
+    },
+    "Semaine du %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week of %@"
+          }
+        }
+      }
+    },
+    "Semaine en cours" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current week"
           }
         }
       }
@@ -2714,6 +3664,22 @@
         }
       }
     },
+    "Subagents %@ · %@ du coût, %@ des appels" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subagents %@ · %@ of cost, %@ of calls"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Subagents %1$@ · %2$@ du coût, %3$@ des appels"
+          }
+        }
+      }
+    },
     "Subagents · %@" : {
       "localizations" : {
         "en" : {
@@ -2754,6 +3720,22 @@
         }
       }
     },
+    "T%lld %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Q%1$lld %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "T%1$lld %2$@"
+          }
+        }
+      }
+    },
     "Ta statusline écrit déjà le quota." : {
       "localizations" : {
         "en" : {
@@ -2784,12 +3766,12 @@
         }
       }
     },
-    "temps écoulé de la fenêtre" : {
+    "Tendance" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "time elapsed in window"
+            "value" : "Trend"
           }
         }
       }
@@ -2824,6 +3806,16 @@
         }
       }
     },
+    "Thread principal %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main thread %@"
+          }
+        }
+      }
+    },
     "Thread principal seulement ; handoff à 250k" : {
       "localizations" : {
         "en" : {
@@ -2850,6 +3842,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Main thread · %@"
+          }
+        }
+      }
+    },
+    "Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokens"
           }
         }
       }
@@ -2936,6 +3938,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Type"
+          }
+        }
+      }
+    },
+    "Types de tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token types"
           }
         }
       }
@@ -3030,6 +4042,16 @@
         }
       }
     },
+    "Volume et prix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume and price"
+          }
+        }
+      }
+    },
     "Vue d'ensemble" : {
       "localizations" : {
         "en" : {
@@ -3102,12 +4124,32 @@
         }
       }
     },
-    "au prix d'entrée de chaque modèle" : {
+    "au départ %@ / j" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "at each model's input price"
+            "value" : "initially %@/day"
+          }
+        }
+      }
+    },
+    "aucun" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "none"
+          }
+        }
+      }
+    },
+    "aujourd'hui" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "today"
           }
         }
       }
@@ -3143,6 +4185,36 @@
         }
       }
     },
+    "budget %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "budget %@"
+          }
+        }
+      }
+    },
+    "budget dépassé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "budget exceeded"
+          }
+        }
+      }
+    },
+    "budget dépassé le %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "budget exceeded on %@"
+          }
+        }
+      }
+    },
     "cache lu / tokens d'entrée" : {
       "localizations" : {
         "en" : {
@@ -3153,12 +4225,32 @@
         }
       }
     },
+    "calculé à %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "computed at %@"
+          }
+        }
+      }
+    },
     "ce n'est pas un objet JSON" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "it's not a JSON object"
+          }
+        }
+      }
+    },
+    "cette semaine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this week"
           }
         }
       }
@@ -3179,6 +4271,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "click to copy the resume command"
+          }
+        }
+      }
+    },
+    "clic : filtrer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "click: filter"
           }
         }
       }
@@ -3233,12 +4335,32 @@
         }
       }
     },
+    "dans le plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "on plan"
+          }
+        }
+      }
+    },
     "dossier illisible : %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "unreadable folder: %@"
+          }
+        }
+      }
+    },
+    "du coût paie la sortie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of cost pays for output"
           }
         }
       }
@@ -3263,6 +4385,16 @@
         }
       }
     },
+    "fin prévue à chaque pas écoulé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "forecast end at each elapsed step"
+          }
+        }
+      }
+    },
     "h" : {
       "localizations" : {
         "en" : {
@@ -3279,6 +4411,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "short history"
+          }
+        }
+      }
+    },
+    "historique trop court pour rejouer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "history too short to backtest"
           }
         }
       }
@@ -3324,12 +4466,48 @@
         }
       }
     },
+    "jusqu'à %lld sessions ouvertes en même temps (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "up to %lld sessions open at once (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "jusqu'à %1$lld sessions ouvertes en même temps (%2$@)"
+          }
+        }
+      }
+    },
+    "le cache retire %@ de la facture" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cache takes %@ off the bill"
+          }
+        }
+      }
+    },
     "le script téléchargé n'est pas un installeur" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "the downloaded script isn't an installer"
+          }
+        }
+      }
+    },
+    "linéaire : peu de dépense dans la fenêtre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "linear: little spend in the window"
           }
         }
       }
@@ -3351,6 +4529,16 @@
         }
       }
     },
+    "modèles · types de tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "models · token types"
+          }
+        }
+      }
+    },
     "moy. 7 j %@" : {
       "localizations" : {
         "en" : {
@@ -3361,12 +4549,12 @@
         }
       }
     },
-    "même travail, zéro cache" : {
+    "médiane %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "same work, no cache"
+            "value" : "median %@"
           }
         }
       }
@@ -3421,12 +4609,72 @@
         }
       }
     },
+    "par heure et par jour · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "by hour and by day · %@"
+          }
+        }
+      }
+    },
+    "part des tokens vs part du coût" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "share of tokens vs share of cost"
+          }
+        }
+      }
+    },
     "part du coût · opacité = volume" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "cost share · opacity = volume"
+          }
+        }
+      }
+    },
+    "pas d'historique avant" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no history before"
+          }
+        }
+      }
+    },
+    "payé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "paid"
+          }
+        }
+      }
+    },
+    "payés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "paid"
+          }
+        }
+      }
+    },
+    "pic" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "peak"
           }
         }
       }
@@ -3491,6 +4739,22 @@
         }
       }
     },
+    "record %@ le %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "record %@ on %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "record %1$@ le %2$@"
+          }
+        }
+      }
+    },
     "retour" : {
       "localizations" : {
         "en" : {
@@ -3501,12 +4765,42 @@
         }
       }
     },
+    "risque %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "risk %@"
+          }
+        }
+      }
+    },
+    "sans cache" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "without cache"
+          }
+        }
+      }
+    },
     "sans message" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "no message"
+          }
+        }
+      }
+    },
+    "sessions par coût · chiffre : part du coût" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sessions by cost · figure: share of cost"
           }
         }
       }
@@ -3567,6 +4861,46 @@
         }
       }
     },
+    "surveillance impossible de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cannot watch %@"
+          }
+        }
+      }
+    },
+    "survol : session · clic : copie la reprise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hover: session · click: copy resume"
+          }
+        }
+      }
+    },
+    "série max %lld j" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "longest streak %lld d"
+          }
+        }
+      }
+    },
+    "temps écoulé de la fenêtre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "time elapsed in window"
+          }
+        }
+      }
+    },
     "trait : médiane des sessions · pointillé : 90e centile" : {
       "localizations" : {
         "en" : {
@@ -3583,6 +4917,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "download refused (HTTP %lld)"
+          }
+        }
+      }
+    },
+    "vs semaine précédente" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vs previous week"
           }
         }
       }
@@ -3617,6 +4961,16 @@
         }
       }
     },
+    "Écart au plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gap to plan"
+          }
+        }
+      }
+    },
     "Économie du cache" : {
       "localizations" : {
         "en" : {
@@ -3637,32 +4991,22 @@
         }
       }
     },
+    "Étape" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step"
+          }
+        }
+      }
+    },
     "Évité (cache lu)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved (cache read)"
-          }
-        }
-      }
-    },
-    "Évité par le cache lu" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved by cache reads"
-          }
-        }
-      }
-    },
-    "×1,25 (5 min) · ×2 (1 h)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "×1.25 (5 min) · ×2 (1 h)"
           }
         }
       }
@@ -3687,6 +5031,42 @@
         }
       }
     },
+    "↑ %@ au-dessus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↑ %@ above"
+          }
+        }
+      }
+    },
+    "→ %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "→ %1$@ %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "→ %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "↓ %@ en dessous" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↓ %@ below"
+          }
+        }
+      }
+    },
     "↻ %@" : {
       "localizations" : {
         "en" : {
@@ -3697,18 +5077,60 @@
         }
       }
     },
-    "≈ %@ au %@" : {
+    "≈ %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "≈ %1$@ by %2$@"
+            "value" : "≈ %@"
+          }
+        }
+      }
+    },
+    "≈ %@ en fin de mois pour %@ ; dépassé vers le %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %1$@ at month end for %2$@; exceeded around %3$@"
           }
         },
         "fr" : {
           "stringUnit" : {
+            "state" : "new",
+            "value" : "≈ %1$@ en fin de mois pour %2$@ ; dépassé vers le %3$@"
+          }
+        }
+      }
+    },
+    "≈ %@ fin %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
             "state" : "translated",
-            "value" : "≈ %1$@ au %2$@"
+            "value" : "≈ %1$@ end of %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "≈ %1$@ fin %2$@"
+          }
+        }
+      }
+    },
+    "≈ %@ fin %@ · 80 %% : %@ – %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %1$@ end of %2$@ · 80 %%: %3$@ – %4$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "≈ %1$@ fin %2$@ · 80 %% : %3$@ – %4$@"
           }
         }
       }
