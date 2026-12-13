@@ -247,6 +247,7 @@ struct KPI: View {
             Text(label).font(.system(size: 9.5)).foregroundStyle(.secondary)
             Text(value).font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
+                .contentTransition(.numericText())
             if !detail.isEmpty {
                 Text(detail).font(.system(size: 9.5)).foregroundStyle(.tertiary).lineLimit(1)
             }
@@ -305,13 +306,22 @@ struct ModelAreaChart: View {
     let report: UsageReport
     var hover = ChartHover.none
     var xLabels = 5
+    /// Commencer au premier jour d'historique plutôt qu'au début de la période (popover : pas de largeur vide).
+    var fromHistory = false
     @Environment(\.colorScheme) private var scheme
+
+    private var buckets: [UsageBucket] {
+        guard fromHistory, let h = report.historyStart else { return report.buckets }
+        let kept = report.buckets.filter { $0.end > h }
+        return kept.isEmpty ? report.buckets : kept
+    }
 
     var body: some View {
         let models = UsagePalette.sorted(report.models)
         let hovered = hover.date?.wrappedValue.flatMap(report.bucket(at:))
+        let shown = buckets
         Chart {
-            ForEach(stackSegments(report.buckets, keys: models) { $0.costByModel[$1] ?? 0 }) { s in
+            ForEach(stackSegments(shown, keys: models) { $0.costByModel[$1] ?? 0 }) { s in
                 RectangleMark(xStart: .value("Début", s.start), xEnd: .value("Fin", s.end),
                               yStart: .value("Bas", s.low), yEnd: .value("Haut", s.high))
                     .foregroundStyle(by: .value("Modèle", s.key))
@@ -328,7 +338,7 @@ struct ModelAreaChart: View {
             }
         }
         .chartForegroundStyleScale(domain: models, range: models.map { UsagePalette.color($0, scheme) })
-        .chartXScale(domain: report.seriesStart...report.seriesEnd)
+        .chartXScale(domain: (shown.first?.start ?? report.seriesStart)...report.seriesEnd)
         .chartLegend(.hidden)
         .modifier(TimeAxes(report: report, xLabels: xLabels))
         .modifier(SelectionModifier(selection: hover.date))

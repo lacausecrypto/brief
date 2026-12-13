@@ -76,6 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.persists = false
             model.period = switch value("--period") { case "day": .day; case "month": .month; case "quarter": .quarter; case "half": .half; default: .week }
             if let p = value("--project") { model.filter.project = p }
+            if let b = value("--budget") { model.monthlyBudget = Double(b) }
             model.refresh()
             let at = value("--at")?.split(separator: ",").compactMap { Double($0) } ?? [120, 80]
             popoverDemo = PopoverDemoWindow(model: model, origin: CGPoint(x: at[0], y: at[1]))

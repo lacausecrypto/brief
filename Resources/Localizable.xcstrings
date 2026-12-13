@@ -61,6 +61,16 @@
         }
       }
     },
+    "%@ / 30 j" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / 30 d"
+          }
+        }
+      }
+    },
     "%@ / Mtok" : {
       "localizations" : {
         "en" : {
@@ -698,6 +708,22 @@
         }
       }
     },
+    "80 %% : %@ – %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "80 %%: %1$@ – %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "80 %% : %1$@ – %2$@"
+          }
+        }
+      }
+    },
     "80 %% de chances entre %@ et %@" : {
       "localizations" : {
         "en" : {
@@ -1097,6 +1123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Budget"
+          }
+        }
+      }
+    },
+    "Budget : à régler dans Analyse › Prévision" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget: set it in Analysis › Forecast"
           }
         }
       }
@@ -3484,6 +3520,16 @@
         }
       }
     },
+    "Répartition" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breakdown"
+          }
+        }
+      }
+    },
     "Répartition du coût" : {
       "localizations" : {
         "en" : {
@@ -4275,6 +4321,16 @@
         }
       }
     },
+    "clic : détail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "click for details"
+          }
+        }
+      }
+    },
     "clic : filtrer" : {
       "localizations" : {
         "en" : {
@@ -4719,6 +4775,16 @@
         }
       }
     },
+    "prévision, sessions, cache, projets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "forecast, sessions, cache, projects"
+          }
+        }
+      }
+    },
     "période inconnue : %@" : {
       "localizations" : {
         "en" : {
@@ -4801,16 +4867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sessions by cost · figure: share of cost"
-          }
-        }
-      }
-    },
-    "sessions, cache, flux, calendrier" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sessions, cache, flow, calendar"
           }
         }
       }
