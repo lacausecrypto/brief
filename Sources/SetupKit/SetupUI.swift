@@ -239,7 +239,7 @@ struct StepBadge: View {
             case .done:
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 20))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.ink)
                     .transition(.scale.combined(with: .opacity))
             case .failed:
                 Image(systemName: "exclamationmark.circle.fill")
@@ -295,7 +295,7 @@ struct AutoChip: View {
     var body: some View {
         let label = HStack(spacing: 4) {
             switch step.phase {
-            case .done: Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+            case .done: Image(systemName: "checkmark").foregroundStyle(Theme.ink)
             case .running: ProgressView().controlSize(.mini)
             case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             case .pending: Image(systemName: "minus").foregroundStyle(.tertiary)
@@ -375,7 +375,7 @@ private struct GestureChip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: symbol).foregroundStyle(Theme.accent)
+            Image(systemName: symbol).foregroundStyle(Theme.ink)
             Text(text).lineLimit(1).fixedSize()
         }
         .font(.system(size: 11, weight: .medium))

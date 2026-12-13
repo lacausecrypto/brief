@@ -185,14 +185,14 @@ struct UsageSetupView: View {
         switch model.quotaFeed {
         case .absent?:
             if model.quotaReceived {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.ink)
             } else {
                 Button("Activer") { model.enableQuota() }.controlSize(.small)
             }
         case .ours?:
             Button("Retirer") { model.disableQuota() }.controlSize(.small)
         case .existing?:
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.ink)
         case nil:
             Button("Réessayer") { model.refreshQuota() }.controlSize(.small)
         }
@@ -208,13 +208,13 @@ struct UsageSetupView: View {
                 Button(model.isRunning ? "Copie dans Applications…" : "Copier dans Applications") { Task { await model.move() } }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
+                    .tint(Theme.ink)
                     .disabled(model.isRunning)
             } else {
                 Button(model.widget.isDone ? "Terminer" : "Terminer sans widget") { model.finish() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
+                    .tint(Theme.ink)
             }
         }
         .padding(.top, 2)

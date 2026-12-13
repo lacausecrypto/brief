@@ -45,7 +45,7 @@ struct SystemPromptEditor: View {
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(.quaternary, in: .capsule)
                 Spacer()
-                if !isDefault { Text("Personnalisé").font(.system(size: 11)).foregroundStyle(Theme.accent) }
+                if !isDefault { Text("Personnalisé").font(.system(size: 11)).foregroundStyle(Theme.ink) }
             }
             Text("Le format de sortie (prompt, critères, questions) et jusqu'à 3 favoris comme exemples sont ajoutés automatiquement. La version de chaque langue s'édite quand l'app est dans cette langue.")
                 .font(.system(size: 11.5))
@@ -72,7 +72,7 @@ struct SystemPromptEditor: View {
                 }
                 .keyboardShortcut("s", modifiers: .command)
                 .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
+                .tint(Theme.ink)
                 .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines) == saved)
             }
         }

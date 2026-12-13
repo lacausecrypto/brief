@@ -12,7 +12,7 @@ for l in "${LANGS[@]}"; do
   [ -f "public/$l/brief-idle.png" ] || { echo "captures manquantes : public/$l/ (demo/capture.sh <données> $l)" >&2; exit 1; }
   npx remotion render src/index.ts "demo-$l" "out/demo-$l.mp4" --codec=h264 --crf=16
   ffmpeg -loglevel error -y -i "out/demo-$l.mp4" \
-    -vf "fps=15,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" \
+    -vf "fps=15,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" \
     -loop 0 "out/demo-$l-raw.gif"
   gifsicle -O3 --lossy=40 "out/demo-$l-raw.gif" -o "../docs/demo-$l.gif"
   ls -l "../docs/demo-$l.gif"

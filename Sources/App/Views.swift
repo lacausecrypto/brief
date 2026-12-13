@@ -39,7 +39,7 @@ struct InputRow: View {
             // L'icône reste dans la mise en page (ligne de base du champ) ; l'orbe la recouvre pendant le travail.
             Image(systemName: "sparkles")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.ink)
                 .opacity(model.isBusy ? 0 : 1)
                 .overlay {
                     if model.isBusy {
@@ -96,7 +96,7 @@ struct ResultPane: View {
                         Button("Réparer…") { model.onSetup() }
                             .controlSize(.small)
                             .buttonStyle(.borderedProminent)
-                            .tint(Theme.accent)
+                            .tint(Theme.ink)
                     }
                 }
             } else if model.output.prompt.isEmpty {
@@ -164,7 +164,7 @@ struct FoldBlock: View {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .bold))
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    Image(systemName: icon).foregroundStyle(Theme.accent)
+                    Image(systemName: icon).foregroundStyle(Theme.ink)
                     Text(title)
                     Text(verbatim: "\(items.count)").foregroundStyle(.tertiary)
                 }
@@ -198,7 +198,7 @@ struct ActionRow: View {
         HStack(spacing: 8) {
             Button("Copier", systemImage: "doc.on.doc") { model.copyAndClose() }
                 .buttonStyle(.glassProminent)
-                .tint(Theme.accent)
+                .tint(Theme.ink)
             Button("Coller", systemImage: "arrow.down.doc") { model.pasteResult() }
                 .buttonStyle(.glass)
             Button {
@@ -277,12 +277,12 @@ struct FilterBar: View {
                 } label: {
                     Text(f.label)
                         .font(.system(size: 11.5, weight: selection == f ? .semibold : .regular))
-                        .foregroundStyle(selection == f ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(selection == f ? AnyShapeStyle(Theme.ink) : AnyShapeStyle(.secondary))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
                         .background {
                             if selection == f {
-                                Capsule().fill(Theme.accent.opacity(0.16))
+                                Capsule().fill(Theme.ink.opacity(0.12))
                                     .matchedGeometryEffect(id: "indicator", in: indicator)
                             }
                         }
@@ -314,13 +314,13 @@ struct LibraryRow: View {
                     if !record.project.isEmpty {
                         Text(record.project)
                             .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Theme.accent.opacity(0.14), in: .capsule)
-                            .foregroundStyle(Theme.accent)
+                            .background(Theme.ink.opacity(0.1), in: .capsule)
+                            .foregroundStyle(Theme.ink)
                     }
                     ForEach(record.tags.prefix(2), id: \.self) { Text(verbatim: "#\($0)") }
                     Text(record.createdAt, format: .relative(presentation: .named))
                     if record.source == .brief && !record.optimized.isEmpty {
-                        Image(systemName: "sparkles").foregroundStyle(Theme.accent)
+                        Image(systemName: "sparkles").foregroundStyle(Theme.ink)
                     }
                 }
                 .font(.system(size: 10.5))
