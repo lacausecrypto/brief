@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var analysis: AnalysisWindowController?
     private let setup = UsageSetupModel()
     private var setupWindow: SetupWindow!
+    private var todayCost: Double?
 
     static func main() {
         let app = NSApplication.shared
@@ -87,12 +88,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.persists = false
             model.period = switch value("--period") { case "day": .day; case "month": .month; case "quarter": .quarter; case "half": .half; default: .week }
             model.tab = switch i + 1 < args.count ? args[i + 1] : "" {
+            case "forecast": .forecast
             case "sessions": .sessions
             case "cache": .cache
             case "projects": .projects
             default: .overview
             }
             if let p = value("--project") { model.filter.project = p }
+            if let b = value("--budget") { model.monthlyBudget = Double(b) }
+            if args.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
             // Temps d'ouverture (critère < 200 ms) : rapport + fenêtre + premier rendu complet, synchrones.
             let t0 = Date.now
             model.refresh()
@@ -123,7 +127,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient
-        model.onReport = { [weak self] r in self?.statusItem.button?.title = Fmt.money(r.todayCost) }
+        model.onReport = { [weak self] r in
+            self?.todayCost = r.todayCost
+            self?.updateStatusTitle()
+        }
+        model.onAlertLevel = { [weak self] _ in self?.updateStatusTitle() }
         model.onOpenAnalysis = { [weak self] in
             self?.popover.performClose(nil)
             self?.openAnalysis()
@@ -173,6 +181,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: Barre des menus
+
+    /// Coût du jour, en jaune ou en rouge quand un dépassement est possible ou projeté (alertes activées).
+    private func updateStatusTitle() {
+        guard let button = statusItem?.button, let todayCost else { return }
+        let text = Fmt.money(todayCost)
+        let color: NSColor? = switch model.alertLevel {
+        case .normal: nil
+        case .warning: NSColor(UsagePalette.warning)
+        case .critical: NSColor(UsagePalette.critical)
+        }
+        if let color {
+            button.attributedTitle = NSAttributedString(string: text, attributes: [.foregroundColor: color, .font: NSFont.menuBarFont(ofSize: 0)])
+        } else {
+            button.title = text
+        }
+        let titles = model.alerts.map(\.title).filter { !$0.isEmpty }
+        button.toolTip = titles.isEmpty
+            ? (color == nil ? nil : String(localized: "Dépassement possible : voir Analyse › Prévision"))
+            : titles.joined(separator: "\n")
+    }
 
     @objc private func statusClicked() {
         if NSApp.currentEvent?.type == .rightMouseUp {

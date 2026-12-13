@@ -146,6 +146,34 @@ final class UsageScannerTests: XCTestCase {
         XCTAssertEqual(rep.cacheShare, 1, accuracy: 1e-9)
     }
 
+    func testHourlySeriesAndDayShapeFeedTheForecast() throws {
+        // Maintenant : 10 h 53 UTC = 11 h 53 à Bruxelles. Appels : aujourd'hui 9 h 05 et 10 h 40 locales,
+        // hier 23 h 30 locale (heure 12 avant l'heure en cours), le 1er décembre 9 h 05 locale (hors 168 h).
+        try write("-Users-me-atlas/s1.jsonl", [
+            user("x"), assistant(id: "1"),
+            assistant(id: "2", ts: "2026-12-10T09:40:00.000Z", cacheRead: 0, output: 1_000_000),
+            assistant(id: "3", ts: "2026-12-09T22:30:00.000Z", cacheRead: 0, output: 1_000_000),
+            assistant(id: "4", ts: "2026-12-01T08:05:00.000Z", cacheRead: 0, output: 1_000_000),
+        ])
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Europe/Brussels")!
+        let rep = try store.report(period: .week, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000), calendar: cal)
+        XCTAssertEqual(rep.hourly.count, 168)
+        XCTAssertEqual(rep.hourly[167], 0, "rien depuis 11 h")
+        XCTAssertEqual(rep.hourly[166], 20, accuracy: 1e-6, "10 h 40 est dans l'heure précédente, pas dans l'heure en cours")
+        XCTAssertEqual(rep.hourly[165], 20.2, accuracy: 1e-6)
+        XCTAssertEqual(rep.hourly[155], 20, accuracy: 1e-6)
+        XCTAssertEqual(rep.hourly.suffix(12).reduce(0, +), rep.todayCost, accuracy: 1e-9, "les heures d'aujourd'hui")
+        XCTAssertEqual(rep.todayCost, try XCTUnwrap(rep.days.last).cost, accuracy: 1e-9)
+        XCTAssertEqual(rep.hourly.reduce(0, +), 60.2, accuracy: 1e-6)
+        XCTAssertEqual(rep.hourShape[9], 40.2, accuracy: 1e-6)
+        XCTAssertEqual(rep.hourShape[10], 20, accuracy: 1e-6)
+        XCTAssertEqual(rep.hourShape[23], 20, accuracy: 1e-6)
+        XCTAssertEqual(try XCTUnwrap(rep.historyStart), Date(timeIntervalSince1970: 1_796_083_200), "1er décembre, minuit UTC")
+        XCTAssertNotNil(UsageForecast.make(rep.forecastInput, horizon: .week, sims: 100))
+    }
+
     func testLongPeriodsUseLocalDayBucketsAcrossDST() throws {
         // Aujourd'hui, le jour du passage à l'heure d'hiver (25/10) et le 20/06 : seul « 180 j » couvre juin.
         try write("-Users-me-atlas/s1.jsonl", [
@@ -356,5 +384,84 @@ final class UsageFormatTests: XCTestCase {
         XCTAssertEqual(Fmt.axisMoney(0).filter(\.isNumber), "0")
         XCTAssertEqual(Fmt.axisMoney(2.5), Fmt.money(2.5))
         XCTAssertEqual(Fmt.axisMoney(-50), "−" + Fmt.axisMoney(50))
+    }
+}
+
+extension UsageScannerTests {
+    func testInsightsAddUpAndRankSessions() throws {
+        try writeTwoProjects()
+        let rep = try store.report(period: .month, scope: .all, now: Date(timeIntervalSince1970: 1_796_900_000))
+
+        // Les profils heure / jour de semaine répartissent exactement le coût de la période.
+        XCTAssertEqual(rep.hourProfile.count, 24)
+        XCTAssertEqual(rep.weekdayProfile.count, 7)
+        XCTAssertEqual(rep.hourProfile.reduce(0, +), rep.cost, accuracy: 1e-9)
+        XCTAssertEqual(rep.weekdayProfile.reduce(0, +), rep.cost, accuracy: 1e-9)
+        XCTAssertNotNil(rep.peakHour)
+
+        // Les semaines couvrent le calendrier sans trou ; seule la dernière peut être partielle.
+        let weeks = rep.weeks
+        XCTAssertEqual(weeks.reduce(0) { $0 + $1.cost }, rep.days.reduce(0) { $0 + $1.cost }, accuracy: 1e-9)
+        XCTAssertTrue(weeks.dropLast().allSatisfy { !$0.partial })
+        XCTAssertEqual(rep.activeDays, rep.days.filter { $0.cost > 0 }.count)
+        XCTAssertTrue((1...rep.activeDays).contains(rep.longestStreak))
+
+        // Pas de moyenne glissante inventée avant l'historique : 4 semaines complètes depuis la première facturée.
+        let firstBilled = try XCTUnwrap(weeks.firstIndex { $0.cost > 0 })
+        let full = weeks.filter { !$0.partial }.count
+        XCTAssertEqual(rep.rollingWeekly().count, max(full - firstBilled - 3, 0))
+        XCTAssertTrue(rep.trendWeeks().count >= 8)
+        XCTAssertGreaterThan(rep.trendWeeks().first { $0.cost > 0 }?.cost ?? 0, 0)
+
+        // Deux sessions : 40,7 $ (atlas, subagent compris) et 10 $ (notes, dans la période).
+        let costs = rep.countedSessions.map(\.cost).sorted(by: >)
+        XCTAssertEqual(costs.count, 2)
+        XCTAssertEqual(costs[0], 40.7, accuracy: 1e-6)
+        XCTAssertEqual(costs[1], 10, accuracy: 1e-6)
+        XCTAssertEqual(rep.medianSessionCost, 25.35, accuracy: 1e-6)
+        XCTAssertEqual(rep.costShare(ofTopSessions: 0.5), 40.7 / 50.7, accuracy: 1e-9)
+        XCTAssertEqual(rep.concentration.last?.y ?? 0, 1, accuracy: 1e-9)
+        XCTAssertEqual(rep.concentration.count, 3)
+
+        // Histogramme en demi-décades : 10 $ dans [10, 30), 40,7 $ dans [30, 100), rien de vide aux bords.
+        let bins = rep.sessionHistogram
+        XCTAssertEqual(bins.map(\.low), [10, 30])
+        XCTAssertEqual(bins.map(\.count), [1, 1])
+        XCTAssertEqual(bins.reduce(0) { $0 + $1.cost }, 50.7, accuracy: 1e-6)
+
+        XCTAssertEqual(rep.subCallShare, 1.0 / 4.0, accuracy: 1e-9)
+        XCTAssertEqual(rep.costWithoutCache, rep.cost + 3.8, accuracy: 1e-9)
+        XCTAssertEqual(rep.pricePerMTok, rep.cost / rep.totalTokens * 1e6, accuracy: 1e-9)
+    }
+}
+
+final class TreemapTests: XCTestCase {
+    func testAreasAreProportionalAndTilesStayInside() {
+        let rect = CGRect(x: 10, y: 20, width: 400, height: 160)
+        let values: [Double] = [519, 475, 181, 75, 73, 339]
+        let tiles = Treemap.squarify(values, in: rect)
+        XCTAssertEqual(tiles.count, values.count)
+        let total = values.reduce(0, +)
+        for (v, t) in zip(values, tiles) {
+            XCTAssertEqual(Double(t.width * t.height), v / total * Double(rect.width * rect.height), accuracy: 0.01)
+            XCTAssertTrue(rect.insetBy(dx: -0.001, dy: -0.001).contains(t), "\(t) déborde de \(rect)")
+        }
+        // Aucun chevauchement entre tuiles.
+        for i in tiles.indices {
+            for j in tiles.indices where j > i {
+                let overlap = tiles[i].intersection(tiles[j])
+                XCTAssertLessThan(overlap.isNull ? 0 : overlap.width * overlap.height, 0.01)
+            }
+        }
+    }
+
+    func testNullValuesKeepTheirRankAsZeroRects() {
+        let tiles = Treemap.squarify([4, 0, 2, -1, 2], in: CGRect(x: 0, y: 0, width: 80, height: 40))
+        XCTAssertEqual(tiles[1], .zero)
+        XCTAssertEqual(tiles[3], .zero)
+        XCTAssertEqual(tiles[0].width * tiles[0].height, 1_600, accuracy: 0.01)
+        XCTAssertEqual(tiles[2].width * tiles[2].height, 800, accuracy: 0.01)
+        XCTAssertEqual(Treemap.squarify([0, 0], in: CGRect(x: 0, y: 0, width: 10, height: 10)), [.zero, .zero])
+        XCTAssertEqual(Treemap.squarify([1], in: .zero), [.zero])
     }
 }

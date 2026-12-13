@@ -226,6 +226,8 @@ struct UsageReport: Sendable {
     let now: Date
     let lastScan: Date?
     var filter = UsageFilter()
+    /// Calendrier des jours et des heures du rapport (fuseau compris).
+    var calendar: Calendar = .current
 
     var cost: Double = 0
     /// `nil` quand l'historique ne couvre pas toute la période précédente : pas de variation inventée.
@@ -247,6 +249,15 @@ struct UsageReport: Sendable {
     /// Coût par jour de semaine (lundi = 0) × heure locale, sur les 7 derniers jours, et le projet principal de chaque case.
     var heatmap: [[Double]] = Array(repeating: Array(repeating: 0, count: 24), count: 7)
     var heatmapTop: [[String]] = Array(repeating: Array(repeating: "", count: 24), count: 7)
+    /// Coût de la période par heure locale (0–23) et par jour de semaine (lundi = 0).
+    var hourProfile: [Double] = Array(repeating: 0, count: 24)
+    var weekdayProfile: [Double] = Array(repeating: 0, count: 7)
+    /// Coût par heure des 168 dernières heures (la dernière est l'heure en cours), indépendant de la période.
+    var hourly: [Double] = Array(repeating: 0, count: 168)
+    /// Coût par heure locale sur les 28 derniers jours : la forme d'une journée type, pour la prévision.
+    var hourShape: [Double] = Array(repeating: 0, count: 24)
+    /// Première heure connue de la base : avant elle, un zéro veut dire « pas d'historique », pas « rien dépensé ».
+    var historyStart: Date?
     /// 26 semaines, du lundi au dimanche, pour le calendrier.
     var days: [DayStat] = []
     var projects: [ProjectCost] = []
@@ -494,7 +505,7 @@ final class UsageStore {
     func report(period: UsagePeriod, scope: UsageScope, filter: UsageFilter = UsageFilter(),
                 now: Date = .now, calendar: Calendar = .current) throws -> UsageReport {
         let lastScan = try meta("last_scan").flatMap(Double.init).map(Date.init(timeIntervalSince1970:))
-        var rep = UsageReport(period: period, scope: scope, now: now, lastScan: lastScan, filter: filter)
+        var rep = UsageReport(period: period, scope: scope, now: now, lastScan: lastScan, filter: filter, calendar: calendar)
         rep.quota = try meta("quota").flatMap { try? JSONDecoder.usage.decode(UsageQuota.self, from: Data($0.utf8)) }
 
         // Bornes. La série commence avec sa première tranche : totaux et graphes couvrent les mêmes heures.
@@ -511,6 +522,7 @@ final class UsageStore {
         let recentStart = filter.day == nil ? calendar.date(byAdding: .day, value: -recentDays, to: now)! : periodStart
         let mondayOffset = (calendar.component(.weekday, from: todayStart) + 5) % 7
         let calendarStart = calendar.date(byAdding: .day, value: -(mondayOffset + 25 * 7), to: todayStart)!
+        let shapeStart = calendar.date(byAdding: .day, value: -28, to: todayStart)!
         let loadFrom = min(previousStart, weekStart, heatStart, calendarStart)
 
         var buckets = zip(edges, edges.dropFirst()).map { UsageBucket(start: $0, end: $1) }
@@ -584,6 +596,8 @@ final class UsageStore {
             if start >= todayStart { rep.todayCost += cost }
             let hoursAgo = Int(hourNow.timeIntervalSince(start) / 3600)
             if (0..<24).contains(hoursAgo) { lastDay[23 - hoursAgo] += cost }
+            if (0..<168).contains(hoursAgo) { rep.hourly[167 - hoursAgo] += cost }
+            if start >= shapeStart { rep.hourShape[info.hour] += cost }
 
             if start >= previousStart && start < periodStart {
                 rep.previousCost = (rep.previousCost ?? 0) + cost
@@ -598,6 +612,8 @@ final class UsageStore {
 
             rep.cost += cost
             rep.calls += calls
+            rep.hourProfile[info.hour] += cost
+            rep.weekdayProfile[info.weekday] += cost
             rep.cacheSaved += saved
             rep.cachePremium += premium
             if start >= recentStart { recentCost += cost }
@@ -653,7 +669,8 @@ final class UsageStore {
             bucketSessions[b][sid] = (cur.cost + cost, cur.calls + calls)
         }
 
-        if let start = try historyStart(), start <= previousStart {
+        rep.historyStart = try historyStart()
+        if let start = rep.historyStart, start <= previousStart {
             rep.previousCost = rep.previousCost ?? 0
         } else {
             rep.previousCost = nil

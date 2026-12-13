@@ -179,11 +179,10 @@ func stackSegments(_ buckets: [UsageBucket], keys: [String], normalized: Bool = 
 
 // MARK: 1 · Cumul et projection
 
-/// Coût cumulé de la période, la période précédente en pointillé, et la projection au rythme des 7 derniers jours.
+/// Coût cumulé de la période, la période précédente en pointillé, et la projection du modèle de prévision.
 struct CumulativeChart: View {
     let report: UsageReport
     var hover = ChartHover.none
-    @Environment(\.neutralInk) private var neutral
 
     private struct Point: Identifiable {
         let date: Date
@@ -213,11 +212,14 @@ struct CumulativeChart: View {
         }
     }
 
-    /// Projection : un quart de la période (6 h pour 24 h) au rythme récent ; aucune sur un jour filtré.
+    /// Projection : un quart de la période (6 h pour 24 h), coût attendu par le modèle de prévision (rythme pondéré,
+    /// jour de semaine, forme de la journée) ; aucune sur un jour filtré ni avant 3 jours d'historique.
     static func projection(_ report: UsageReport) -> (end: Date, value: Double, days: Double)? {
         guard report.filter.day == nil, let last = current(report).last else { return nil }
         let days = report.period == .day ? 0.25 : Double(max(report.period.days / 4, 1))
-        return (last.date.addingTimeInterval(days * 86_400), last.value + report.recentDailyRate * days, days)
+        let end = last.date.addingTimeInterval(days * 86_400)
+        guard let added = UsageForecast.expectedCost(report.forecastInput, until: end) else { return nil }
+        return (end, last.value + added, days)
     }
 
     var body: some View {
@@ -226,9 +228,9 @@ struct CumulativeChart: View {
         Chart {
             ForEach(cur) { p in
                 AreaMark(x: .value("Date", p.date), y: .value("Cumul", p.value), series: .value("Série", p.series))
-                    .foregroundStyle(LinearGradient(colors: [UsagePalette.accent(neutral).opacity(0.28), UsagePalette.accent(neutral).opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(LinearGradient(colors: [UsagePalette.ink.opacity(0.28), UsagePalette.ink.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                 LineMark(x: .value("Date", p.date), y: .value("Cumul", p.value), series: .value("Série", p.series))
-                    .foregroundStyle(UsagePalette.accent(neutral))
+                    .foregroundStyle(UsagePalette.ink)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
             }
             ForEach(prev) { p in
@@ -238,13 +240,13 @@ struct CumulativeChart: View {
             }
             if let proj, let last = cur.last {
                 LineMark(x: .value("Date", last.date), y: .value("Cumul", last.value), series: .value("Série", "Projection"))
-                    .foregroundStyle(UsagePalette.accent(neutral).opacity(0.8))
+                    .foregroundStyle(UsagePalette.ink.opacity(0.8))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 LineMark(x: .value("Date", proj.end), y: .value("Cumul", proj.value), series: .value("Série", "Projection"))
-                    .foregroundStyle(UsagePalette.accent(neutral).opacity(0.8))
+                    .foregroundStyle(UsagePalette.ink.opacity(0.8))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 PointMark(x: .value("Date", proj.end), y: .value("Cumul", proj.value))
-                    .foregroundStyle(UsagePalette.accent(neutral))
+                    .foregroundStyle(UsagePalette.ink)
                     .symbolSize(18)
             }
             if let b = hovered {
@@ -263,13 +265,24 @@ struct CumulativeChart: View {
         .modifier(SelectionModifier(selection: hover.date))
     }
 
-    /// Légende du module : la valeur projetée (lisible même dans un widget où le graphe est trop bas pour une annotation),
-    /// puis la ligne pointillée, qui n'existe que si l'historique couvre la période précédente.
-    static func caption(_ r: UsageReport) -> String {
+    /// Légende du module : la fin prévue de la période calendaire et le budget (lisibles même dans un widget où le graphe
+    /// est trop bas pour une annotation), puis la ligne pointillée, qui n'existe que si l'historique couvre la période
+    /// précédente. `forecast` évite de refaire la prévision quand l'appelant l'a déjà.
+    static func caption(_ r: UsageReport, forecast: UsageForecast? = nil, monthlyBudget: Double? = UsageSettings.monthlyBudget) -> String {
         var parts: [String] = []
-        if let p = projection(r) {
-            let when = r.period == .day ? p.end.formatted(.dateTime.hour().minute()) : p.end.formatted(.dateTime.day().month(.abbreviated))
-            parts.append(String(localized: "≈ \(Fmt.money(p.value)) au \(when)"))
+        let f = forecast ?? (r.filter.day == nil ? UsageForecast.make(r.forecastInput, horizon: ForecastHorizon(r.period), detail: false) : nil)
+        if let f {
+            let label = f.horizon.label(f.interval, calendar: r.calendar)
+            parts.append(String(localized: "≈ \(Fmt.money(f.end.median)) fin \(label)"))
+            if let b = monthlyBudget {
+                switch f.budget(monthly: b).crossing {
+                case .already: parts.append(String(localized: "budget dépassé"))
+                case .projected(let d):
+                    let when = f.horizon.hourly ? d.formatted(.dateTime.hour().minute()) : d.formatted(.dateTime.day().month(.abbreviated))
+                    parts.append(String(localized: "budget dépassé le \(when)"))
+                case .none: break
+                }
+            }
         }
         if r.previousCost != nil { parts.append(String(localized: "pointillé : précédente")) }
         return parts.joined(separator: " · ")
@@ -284,7 +297,7 @@ struct CumulativeChart: View {
         let upTo = report.buckets.filter { $0.start <= b.start }
         let cum = upTo.reduce(0) { $0 + $1.cost }
         let prevCum = upTo.reduce(0) { $0 + $1.previousCost }
-        var rows: [ChartTooltip.Row] = [.init(color: UsagePalette.accent(neutral), label: String(localized: "Cumul"), value: Fmt.money(cum))]
+        var rows: [ChartTooltip.Row] = [.init(color: UsagePalette.ink, label: String(localized: "Cumul"), value: Fmt.money(cum))]
         if report.previousCost != nil {
             rows.append(.init(color: .secondary, label: String(localized: "Période précédente"), value: Fmt.money(prevCum), dashed: true))
             rows.append(.init(label: String(localized: "Écart"), value: Fmt.signedMoney(cum - prevCum)))
@@ -394,7 +407,7 @@ struct CalendarHeatmap: View {
                         let o = d.cost <= 0 ? 0.06 : 0.16 + 0.84 * (d.cost / peak).squareRoot()
                         let inPeriod = d.date >= report.seriesStart && d.date < report.seriesEnd
                         ctx.fill(Path(roundedRect: r, cornerRadius: 2),
-                                 with: .color(d.cost <= 0 ? .primary.opacity(o) : Theme.accent.opacity(inPeriod ? o : o * 0.45)))
+                                 with: .color(d.cost <= 0 ? .primary.opacity(o) : UsagePalette.ink.opacity(inPeriod ? o : o * 0.45)))
                         if let f = report.filter.day, Calendar.current.isDate(f, inSameDayAs: d.date) {
                             ctx.stroke(Path(roundedRect: r.insetBy(dx: -1, dy: -1), cornerRadius: 3), with: .color(.primary), lineWidth: 1.2)
                         } else if i == hovered {
@@ -432,7 +445,7 @@ struct CalendarHeatmap: View {
     private func tooltip(_ d: DayStat) -> some View {
         ChartTooltip(
             title: d.date.formatted(.dateTime.weekday(.wide).day().month(.wide)),
-            rows: [.init(color: Theme.accent, label: String(localized: "Coût"), value: Fmt.money(d.cost)),
+            rows: [.init(color: UsagePalette.ink, label: String(localized: "Coût"), value: Fmt.money(d.cost)),
                    .init(label: String(localized: "Appels"), value: "\(d.calls)")],
             footer: d.cost > 0 ? [String(localized: "Projet principal : \(d.topProject)"), String(localized: "Clic : filtrer sur ce jour")]
                 : [String(localized: "Aucun appel")],
@@ -550,10 +563,10 @@ struct CostPerCallChart: View {
         Chart {
             ForEach(points) { p in
                 LineMark(x: .value("Date", p.date), y: .value("$ / appel", p.value), series: .value("Série", "\(p.series)-\(p.segment)"))
-                    .foregroundStyle(Theme.accent.opacity(p.series == "Médiane" ? 1 : 0.55))
+                    .foregroundStyle(UsagePalette.ink.opacity(p.series == "Médiane" ? 1 : 0.55))
                     .lineStyle(StrokeStyle(lineWidth: p.series == "Médiane" ? 2 : 1.3, dash: p.series == "Médiane" ? [] : [3, 2]))
                 PointMark(x: .value("Date", p.date), y: .value("$ / appel", p.value))
-                    .foregroundStyle(Theme.accent.opacity(p.series == "Médiane" ? 1 : 0.55))
+                    .foregroundStyle(UsagePalette.ink.opacity(p.series == "Médiane" ? 1 : 0.55))
                     .symbolSize(hovered?.mid == p.date ? 34 : 10)
             }
             if let b = hovered {
@@ -579,8 +592,8 @@ struct CostPerCallChart: View {
         return ChartTooltip(
             title: Fmt.span(b.start, b.end),
             rows: b.sessions == 0 ? [.init(label: String(localized: "Aucune session"), value: "")] : [
-                .init(color: Theme.accent, label: String(localized: "Médiane"), value: Fmt.money(b.costPerCallMedian)),
-                .init(color: Theme.accent.opacity(0.55), label: String(localized: "90e centile"), value: Fmt.money(b.costPerCallP90), dashed: true),
+                .init(color: UsagePalette.ink, label: String(localized: "Médiane"), value: Fmt.money(b.costPerCallMedian)),
+                .init(color: UsagePalette.ink.opacity(0.55), label: String(localized: "90e centile"), value: Fmt.money(b.costPerCallP90), dashed: true),
                 .init(label: String(localized: "Sessions"), value: "\(b.sessions)"),
                 .init(label: String(localized: "Appels"), value: "\(b.calls)"),
             ],
@@ -672,7 +685,7 @@ struct CacheSavingsChart: View {
                 let w = b.end.timeIntervalSince(b.start)
                 RectangleMark(xStart: .value("Début", b.start.addingTimeInterval(w * 0.1)), xEnd: .value("Fin", b.start.addingTimeInterval(w * 0.9)),
                               yStart: .value("Bas", min(b.cacheNet, 0)), yEnd: .value("Haut", max(b.cacheNet, 0)))
-                    .foregroundStyle(b.cacheNet >= 0 ? Theme.accent : UsagePalette.critical)
+                    .foregroundStyle(b.cacheNet >= 0 ? UsagePalette.ink : UsagePalette.critical)
                     .cornerRadius(1.5)
                     .opacity(hovered == nil || hovered?.start == b.start ? 1 : 0.4)
             }
@@ -696,7 +709,7 @@ struct CacheSavingsChart: View {
         ChartTooltip(
             title: Fmt.span(b.start, b.end),
             rows: [
-                .init(color: Theme.accent, label: String(localized: "Évité (cache lu)"), value: Fmt.money(b.cacheSaved)),
+                .init(color: UsagePalette.ink, label: String(localized: "Évité (cache lu)"), value: Fmt.money(b.cacheSaved)),
                 .init(label: String(localized: "Surcoût des écritures"), value: "−" + Fmt.money(b.cachePremium)),
                 .init(label: String(localized: "Net"), value: Fmt.signedMoney(b.cacheNet)),
                 .init(label: String(localized: "Taux de cache"), value: Fmt.percent(b.cacheShare)),
@@ -717,11 +730,11 @@ struct CacheShareChart: View {
         Chart {
             ForEach(points) { b in
                 LineMark(x: .value("Date", b.mid), y: .value("Taux", b.cacheShare))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(UsagePalette.ink)
                     .lineStyle(StrokeStyle(lineWidth: 1.8))
                     .interpolationMethod(.monotone)
                 PointMark(x: .value("Date", b.mid), y: .value("Taux", b.cacheShare))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(UsagePalette.ink)
                     .symbolSize(hovered?.start == b.start ? 34 : 8)
             }
             if let b = hovered {
@@ -732,7 +745,7 @@ struct CacheShareChart: View {
                                 overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         if hover.showsTooltip {
                             ChartTooltip(title: Fmt.span(b.start, b.end), rows: [
-                                .init(color: Theme.accent, label: String(localized: "Taux de cache"), value: Fmt.percent(b.cacheShare)),
+                                .init(color: UsagePalette.ink, label: String(localized: "Taux de cache"), value: Fmt.percent(b.cacheShare)),
                                 .init(label: TokenKind.cacheRead.label, value: Fmt.tokens(b.tokensByKind[.cacheRead] ?? 0)),
                                 .init(label: TokenKind.cacheWrite.label, value: Fmt.tokens(b.tokensByKind[.cacheWrite] ?? 0)),
                                 .init(label: String(localized: "Entrée hors cache"), value: Fmt.tokens(b.tokensByKind[.input] ?? 0)),
@@ -779,7 +792,7 @@ struct MainSubChart: View {
                                     RoundedRectangle(cornerRadius: 2).fill(.primary.opacity(0.45))
                                         .frame(width: max(half * p.mainCost / peak, p.mainCost > 0 ? 1 : 0))
                                         .offset(x: half - half * p.mainCost / peak)
-                                    RoundedRectangle(cornerRadius: 2).fill(Theme.accent)
+                                    RoundedRectangle(cornerRadius: 2).fill(UsagePalette.ink)
                                         .frame(width: max(half * p.subCost / peak, p.subCost > 0 ? 1 : 0))
                                         .offset(x: half + 1)
                                 }
@@ -798,7 +811,7 @@ struct MainSubChart: View {
                     if let p = projects.first(where: { $0.name == hovered }) {
                         ChartTooltip(title: p.name, rows: [
                             .init(color: .primary.opacity(0.45), label: String(localized: "Thread principal · \(Fmt.calls(p.mainCalls))"), value: Fmt.money(p.mainCost)),
-                            .init(color: Theme.accent, label: String(localized: "Subagents · \(Fmt.calls(p.subCalls))"), value: Fmt.money(p.subCost)),
+                            .init(color: UsagePalette.ink, label: String(localized: "Subagents · \(Fmt.calls(p.subCalls))"), value: Fmt.money(p.subCost)),
                             .init(label: String(localized: "Part des subagents"), value: Fmt.percent(p.cost > 0 ? p.subCost / p.cost : 0)),
                         ], footer: p.name == UsageStore.otherProjects ? [] : [String(localized: "Clic : filtrer sur ce projet")], width: 200)
                     }

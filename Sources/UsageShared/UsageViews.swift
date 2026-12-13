@@ -22,6 +22,18 @@ enum UsageSettings {
     /// `defaults write <App Group> usage.excludedProjects -array mon-projet`.
     static var excludedProjects: [String] { defaults.stringArray(forKey: "usage.excludedProjects") ?? [] }
 
+    /// Budget mensuel en dollars ; `nil` : pas de budget, seul le quota sert de seuil.
+    static var monthlyBudget: Double? {
+        get { (defaults.object(forKey: "usage.budget") as? Double).flatMap { $0 > 0 ? $0 : nil } }
+        set { if let v = newValue, v > 0 { defaults.set(v, forKey: "usage.budget") } else { defaults.removeObject(forKey: "usage.budget") } }
+    }
+
+    /// Notifications de dépassement projeté et teinte de la barre des menus (désactivées par défaut).
+    static var forecastAlerts: Bool {
+        get { defaults.bool(forKey: "usage.forecastAlerts") }
+        set { defaults.set(newValue, forKey: "usage.forecastAlerts") }
+    }
+
     static let widgetKind = "UsageClaude"
 }
 
@@ -56,13 +68,12 @@ enum UsagePalette {
     /// Ordre fixe des séries : la couleur suit la famille, jamais son rang.
     static let order = ["Opus", "Fable", "Sonnet", "Haiku", UsageStore.otherModels]
 
-    /// `neutral` (widget) : Opus, la seule série bleue, passe en gris clair (sombre) ou anthracite (clair),
-    /// distinct du gris moyen d'« Autres ».
-    static func color(_ family: String, _ scheme: ColorScheme, neutral: Bool = false) -> Color {
+    /// Opus, la série dominante, est à l'encre : gris clair (sombre) ou anthracite (clair), distinct du gris moyen
+    /// d'« Autres » ; les autres familles gardent une teinte.
+    static func color(_ family: String, _ scheme: ColorScheme) -> Color {
         let dark = scheme == .dark
         return switch family {
-        case "Opus" where neutral: Color(hex: dark ? 0xD8D8DC : 0x48484A)
-        case "Opus": Color(hex: dark ? 0x1EA6DE : 0x1F9FD6)
+        case "Opus": Color(hex: dark ? 0xD8D8DC : 0x48484A)
         case "Fable": Color(hex: dark ? 0xE76624 : 0xF47230)
         case "Sonnet": Color(hex: dark ? 0x9887EF : 0x6A4CE2)
         case "Haiku": Color(hex: dark ? 0x00A888 : 0x00B894)
@@ -70,8 +81,9 @@ enum UsagePalette {
         }
     }
 
-    /// Accent des données : bleu dans l'app, encre de texte (blanc en sombre, noir en clair) dans le widget.
-    static func accent(_ neutral: Bool) -> Color { neutral ? .primary : Theme.accent }
+    /// Encre des données à une seule série : la couleur du texte (blanc en sombre, noir en clair).
+    /// Aucun bleu dans l'app Usage : widget, popover et fenêtre Analyse partagent la même encre.
+    static let ink = Color.primary
 
     static let warning = Color(hex: 0xFBB315)
     static let critical = Color(hex: 0xDC3C3D)
@@ -91,11 +103,6 @@ enum UsagePalette {
     static func sorted(_ families: [String]) -> [String] {
         families.sorted { (order.firstIndex(of: $0) ?? 99) < (order.firstIndex(of: $1) ?? 99) }
     }
-}
-
-extension EnvironmentValues {
-    /// Vrai dans le widget (posé par `UsageWidgetContent`) : aucune teinte bleue, l'accent devient neutre.
-    @Entry var neutralInk = false
 }
 
 extension Color {
@@ -191,11 +198,10 @@ struct ModuleTitle: View {
 struct UsageHeader: View {
     let report: UsageReport
     var showControls = true
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "chart.bar.xaxis").foregroundStyle(neutral ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.accent)).font(.system(size: 11, weight: .semibold))
+            Image(systemName: "chart.bar.xaxis").foregroundStyle(.secondary).font(.system(size: 11, weight: .semibold))
             Text("Usage").font(.system(size: 12, weight: .semibold))
             Text(Fmt.age(report.lastScan, now: report.now)).font(.system(size: 10)).foregroundStyle(.tertiary)
                 .lineLimit(1).layoutPriority(-1)
@@ -206,10 +212,10 @@ struct UsageHeader: View {
                         Button(intent: SetUsagePeriodIntent(p)) {
                             Text(p.label.replacingOccurrences(of: " ", with: "\u{2009}"))
                                 .font(.system(size: 10, weight: p == report.period ? .semibold : .regular))
-                                .foregroundStyle(p == report.period ? AnyShapeStyle(UsagePalette.accent(neutral)) : AnyShapeStyle(.secondary))
+                                .foregroundStyle(p == report.period ? AnyShapeStyle(UsagePalette.ink) : AnyShapeStyle(.secondary))
                                 .fixedSize()
                                 .padding(.horizontal, 4).padding(.vertical, 2)
-                                .background(p == report.period ? UsagePalette.accent(neutral).opacity(neutral ? 0.14 : 0.16) : .clear, in: .capsule)
+                                .background(p == report.period ? UsagePalette.ink.opacity(0.14) : .clear, in: .capsule)
                         }
                         .buttonStyle(.plain)
                     }
@@ -221,7 +227,7 @@ struct UsageHeader: View {
                     }
                     .fixedSize()
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(report.scope == .human ? AnyShapeStyle(UsagePalette.accent(neutral)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(report.scope == .human ? AnyShapeStyle(UsagePalette.ink) : AnyShapeStyle(.secondary))
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(.primary.opacity(0.06), in: .capsule)
                 }
@@ -267,7 +273,6 @@ struct ModelLegend: View {
     var compact = false
     var onSelect: ((String) -> Void)?
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         let total = max(report.cost, 0.0001)
@@ -275,7 +280,7 @@ struct ModelLegend: View {
             ForEach(UsagePalette.sorted(report.models).filter { share($0) >= 0.005 }, id: \.self) { m in
                 let c = share(m) * total
                 HStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 2).fill(UsagePalette.color(m, scheme, neutral: neutral)).frame(width: 8, height: 8)
+                    RoundedRectangle(cornerRadius: 2).fill(UsagePalette.color(m, scheme)).frame(width: 8, height: 8)
                     Text(m).foregroundStyle(.primary).fixedSize()
                     if !compact { Text(Fmt.percent(c / total)).foregroundStyle(.secondary).monospacedDigit().fixedSize() }
                 }
@@ -301,7 +306,6 @@ struct ModelAreaChart: View {
     var hover = ChartHover.none
     var xLabels = 5
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         let models = UsagePalette.sorted(report.models)
@@ -323,7 +327,7 @@ struct ModelAreaChart: View {
                     }
             }
         }
-        .chartForegroundStyleScale(domain: models, range: models.map { UsagePalette.color($0, scheme, neutral: neutral) })
+        .chartForegroundStyleScale(domain: models, range: models.map { UsagePalette.color($0, scheme) })
         .chartXScale(domain: report.seriesStart...report.seriesEnd)
         .chartLegend(.hidden)
         .modifier(TimeAxes(report: report, xLabels: xLabels))
@@ -334,14 +338,13 @@ struct ModelAreaChart: View {
 struct BucketTooltip: View {
     let bucket: UsageBucket
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         let b = bucket
         ChartTooltip(
             title: Fmt.span(b.start, b.end),
             rows: UsagePalette.sorted(Array(b.costByModel.keys)).filter { (b.costByModel[$0] ?? 0) > 0.005 }.map { m in
-                .init(color: UsagePalette.color(m, scheme, neutral: neutral), label: m, value: Fmt.money(b.costByModel[m] ?? 0))
+                .init(color: UsagePalette.color(m, scheme), label: m, value: Fmt.money(b.costByModel[m] ?? 0))
             },
             footer: b.calls == 0 ? [String(localized: "Aucun appel")]
                 : [String(localized: "\(Fmt.calls(b.calls)) · ctx moyen \(Fmt.tokens(b.avgContext))"),
@@ -355,7 +358,6 @@ struct BucketTooltip: View {
 struct ContextLineChart: View {
     let report: UsageReport
     var hover = ChartHover.none
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         let points = segments
@@ -365,10 +367,10 @@ struct ContextLineChart: View {
             // Une tranche sans appel coupe la ligne : on ne relie pas deux sessions séparées par du vide.
             ForEach(points, id: \.bucket.start) { p in
                 LineMark(x: .value("Date", p.bucket.mid), y: .value("Contexte", p.bucket.avgContext), series: .value("Segment", p.segment))
-                    .foregroundStyle(UsagePalette.accent(neutral))
+                    .foregroundStyle(UsagePalette.ink)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
                 PointMark(x: .value("Date", p.bucket.mid), y: .value("Contexte", p.bucket.avgContext))
-                    .foregroundStyle(p.bucket.avgContext > 220_000 ? UsagePalette.warning : UsagePalette.accent(neutral))
+                    .foregroundStyle(p.bucket.avgContext > 220_000 ? UsagePalette.warning : UsagePalette.ink)
                     .symbolSize(hovered?.start == p.bucket.start ? 34 : 10)
             }
             if let b = hovered {
@@ -379,7 +381,7 @@ struct ContextLineChart: View {
                                 overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         if hover.showsTooltip {
                             ChartTooltip(title: Fmt.span(b.start, b.end), rows: b.mainCalls == 0 ? [.init(label: String(localized: "Aucun appel principal"), value: "")] : [
-                                .init(color: UsagePalette.accent(neutral), label: String(localized: "Moyenne / appel"), value: Fmt.tokens(b.avgContext)),
+                                .init(color: UsagePalette.ink, label: String(localized: "Moyenne / appel"), value: Fmt.tokens(b.avgContext)),
                                 .init(label: String(localized: "Pic"), value: Fmt.tokens(b.contextMax)),
                                 .init(color: UsagePalette.warning, label: String(localized: "Appels > 220k"), value: "\(b.contextOver) / \(b.mainCalls)"),
                             ], footer: [String(localized: "Thread principal seulement ; handoff à 250k")])
@@ -426,7 +428,6 @@ struct ContextLineChart: View {
 struct HeatmapView: View {
     let report: UsageReport
     var interactive = false
-    @Environment(\.neutralInk) private var neutral
     @State private var hoverPoint: CGPoint?
     private let days = Fmt.weekdays(\.veryShortStandaloneWeekdaySymbols)
     private let dayNames = Fmt.weekdays(\.standaloneWeekdaySymbols)
@@ -454,7 +455,7 @@ struct HeatmapView: View {
                                 let rect = CGRect(x: labelW + CGFloat(h) * (cw + gap), y: CGFloat(d) * (ch + gap), width: cw, height: ch)
                                 let o: Double = v <= 0 ? 0.05 : 0.14 + 0.86 * (v / peak).squareRoot()
                                 let crossed = cell.map { $0.d == d || $0.h == h } ?? true
-                                let fill: Color = v <= 0 ? .primary.opacity(o) : UsagePalette.accent(neutral).opacity(crossed ? o : o * 0.55)
+                                let fill: Color = v <= 0 ? .primary.opacity(o) : UsagePalette.ink.opacity(crossed ? o : o * 0.55)
                                 ctx.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(fill))
                                 if let c = cell, c.d == d, c.h == h {
                                     ctx.stroke(Path(roundedRect: rect.insetBy(dx: -0.5, dy: -0.5), cornerRadius: 2), with: .color(.primary.opacity(0.85)), lineWidth: 1)
@@ -470,7 +471,7 @@ struct HeatmapView: View {
                                 let v = report.heatmap[c.d][c.h]
                                 let dayTotal = report.heatmap[c.d].reduce(0, +)
                                 ChartTooltip(title: String(localized: "\(dayNames[c.d]) · \(c.h) h – \(c.h + 1) h"),
-                                             rows: [.init(color: UsagePalette.accent(neutral), label: String(localized: "Coût"), value: Fmt.money(v)),
+                                             rows: [.init(color: UsagePalette.ink, label: String(localized: "Coût"), value: Fmt.money(v)),
                                                     .init(label: String(localized: "Journée entière"), value: Fmt.money(dayTotal))],
                                              footer: v > 0 ? [String(localized: "Projet principal : \(report.heatmapTop[c.d][c.h])")]
                                                  : [String(localized: "Aucun appel")],
@@ -504,7 +505,6 @@ struct ProjectBars: View {
     @State private var hovered: String?
     @State private var hoverPoint: CGPoint?
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         let projects = Array(report.projects.prefix(limit))
@@ -525,7 +525,7 @@ struct ProjectBars: View {
                                     ForEach(UsagePalette.sorted(Array(p.costByModel.keys)), id: \.self) { m in
                                         let w = bar.size.width * (p.costByModel[m] ?? 0) / peak
                                         if w >= 1 {
-                                            RoundedRectangle(cornerRadius: 1.5).fill(UsagePalette.color(m, scheme, neutral: neutral)).frame(width: max(w - 1, 1))
+                                            RoundedRectangle(cornerRadius: 1.5).fill(UsagePalette.color(m, scheme)).frame(width: max(w - 1, 1))
                                         }
                                     }
                                 }
@@ -559,7 +559,7 @@ struct ProjectBars: View {
         ChartTooltip(
             title: String(localized: "\(p.name) · \(Fmt.percent(p.cost / max(report.cost, 0.0001))) du total"),
             rows: UsagePalette.sorted(Array(p.costByModel.keys)).filter { (p.costByModel[$0] ?? 0) > 0.005 }.map { m in
-                .init(color: UsagePalette.color(m, scheme, neutral: neutral), label: m, value: Fmt.money(p.costByModel[m] ?? 0))
+                .init(color: UsagePalette.color(m, scheme), label: m, value: Fmt.money(p.costByModel[m] ?? 0))
             },
             footer: [String(localized: "\(Fmt.sessions(p.sessions)) · \(Fmt.calls(p.mainCalls + p.subCalls)) · \(Fmt.percent(p.cost > 0 ? p.subCost / p.cost : 0)) subagents")]
                 + (p.name == UsageStore.otherProjects ? [] : [String(localized: "Clic : filtrer sur ce projet")]),
@@ -577,7 +577,6 @@ struct FlowView: View {
     var onSelectModel: ((String) -> Void)?
     @State private var hoverPoint: CGPoint?
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.neutralInk) private var neutral
 
     private enum Column { case project, model, kind }
 
@@ -683,7 +682,7 @@ struct FlowView: View {
             guard v > 0, let pr = l.rect(p, .project), let mr = l.rect(m, .model) else { continue }
             let h0 = pr.height * v / l.value(p, .project), h1 = mr.height * v / l.value(m, .model)
             let path = ribbon(x0: x[0] + nodeW, y0: pr.minY + outP[p, default: 0], x1: x[1], y1: mr.minY + inM[m, default: 0], h0: h0, h1: h1)
-            ctx.fill(path, with: .color(UsagePalette.color(m, scheme, neutral: neutral).opacity(hovered == nil ? 0.32 : lit ? 0.6 : 0.06)))
+            ctx.fill(path, with: .color(UsagePalette.color(m, scheme).opacity(hovered == nil ? 0.32 : lit ? 0.6 : 0.06)))
             outP[p, default: 0] += h0
             inM[m, default: 0] += h1
         } }
@@ -694,7 +693,7 @@ struct FlowView: View {
             guard v > 0, let mr = l.rect(m, .model), let kr = l.rect(k.rawValue, .kind) else { continue }
             let h0 = mr.height * v / l.value(m, .model), h1 = kr.height * v / l.value(k.rawValue, .kind)
             let path = ribbon(x0: x[1] + nodeW, y0: mr.minY + outM[m, default: 0], x1: x[2], y1: kr.minY + inK[k.rawValue, default: 0], h0: h0, h1: h1)
-            ctx.fill(path, with: .color(UsagePalette.color(m, scheme, neutral: neutral).opacity(hovered == nil ? 0.22 : lit ? 0.5 : 0.05)))
+            ctx.fill(path, with: .color(UsagePalette.color(m, scheme).opacity(hovered == nil ? 0.22 : lit ? 0.5 : 0.05)))
             outM[m, default: 0] += h0
             inK[k.rawValue, default: 0] += h1
         } }
@@ -702,7 +701,7 @@ struct FlowView: View {
         for n in l.nodes {
             let color: Color = switch n.column {
             case .project: .primary.opacity(0.45)
-            case .model: UsagePalette.color(n.key, scheme, neutral: neutral)
+            case .model: UsagePalette.color(n.key, scheme)
             case .kind: UsagePalette.kind(TokenKind(rawValue: n.key)!, scheme)
             }
             let lit = hovered == nil || hovered?.key == n.key || report.flows.contains { touches($0, hovered) && touches($0, n) }
@@ -724,7 +723,7 @@ struct FlowView: View {
         switch n.column {
         case .project, .kind:
             rows = UsagePalette.sorted(Array(Set(fs.map(\.model)))).map { m in
-                .init(color: UsagePalette.color(m, scheme, neutral: neutral), label: m, value: Fmt.money(fs.filter { $0.model == m }.reduce(0) { $0 + $1.cost }))
+                .init(color: UsagePalette.color(m, scheme), label: m, value: Fmt.money(fs.filter { $0.model == m }.reduce(0) { $0 + $1.cost }))
             }
         case .model:
             rows = TokenKind.allCases.reversed().map { k in
@@ -745,14 +744,13 @@ struct FlowView: View {
 struct TodayRing: View {
     let today: Double
     let average: Double
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         let ratio = average > 0 ? today / average : (today > 0 ? 1 : 0)
         ZStack {
             Circle().stroke(.primary.opacity(0.08), lineWidth: 5)
             Circle().trim(from: 0, to: min(ratio, 1))
-                .stroke(UsagePalette.accent(neutral), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .stroke(UsagePalette.ink, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             if ratio > 1 {
                 Circle().trim(from: 0, to: min(ratio - 1, 1))
@@ -768,16 +766,15 @@ struct TodayRing: View {
 
 struct Sparkline: View {
     let values: [Double]
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         Chart {
             ForEach(Array(values.enumerated()), id: \.offset) { i, v in
                 AreaMark(x: .value("h", i), y: .value("$", v))
-                    .foregroundStyle(LinearGradient(colors: [UsagePalette.accent(neutral).opacity(0.35), UsagePalette.accent(neutral).opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(LinearGradient(colors: [UsagePalette.ink.opacity(0.35), UsagePalette.ink.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
                 LineMark(x: .value("h", i), y: .value("$", v))
-                    .foregroundStyle(UsagePalette.accent(neutral)).lineStyle(StrokeStyle(lineWidth: 1.5)).interpolationMethod(.monotone)
+                    .foregroundStyle(UsagePalette.ink).lineStyle(StrokeStyle(lineWidth: 1.5)).interpolationMethod(.monotone)
             }
         }
         .chartXAxis(.hidden)
@@ -789,9 +786,9 @@ struct Sparkline: View {
 extension UsageQuota.Gauge {
     var label: String { span == .fiveHour ? String(localized: "5 h") : String(localized: "7 j") }
 
-    func color(neutral: Bool) -> Color {
+    var color: Color {
         switch level {
-        case .normal: UsagePalette.accent(neutral)
+        case .normal: UsagePalette.ink
         case .warning: UsagePalette.warning
         case .critical: UsagePalette.critical
         }
@@ -812,13 +809,12 @@ extension UsageQuota.Gauge {
 /// consomme plus vite que le temps ne passe.
 struct QuotaLinear: View {
     let gauge: UsageQuota.Gauge
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(.primary.opacity(0.16)).frame(height: 4)
-                Capsule().fill(gauge.color(neutral: neutral)).frame(width: max(g.size.width * gauge.used, 4), height: 4)
+                Capsule().fill(gauge.color).frame(width: max(g.size.width * gauge.used, 4), height: 4)
                 if let e = gauge.elapsed {
                     Rectangle().fill(.primary.opacity(0.75)).frame(width: 1.5, height: 9)
                         .offset(x: g.size.width * e - 0.75)
@@ -837,7 +833,6 @@ struct QuotaRow: View {
     var prefixed = false
     var reset = Reset.full
     var size: CGFloat = 9.5
-    @Environment(\.neutralInk) private var neutral
 
     var body: some View {
         HStack(spacing: 5) {
@@ -845,7 +840,7 @@ struct QuotaRow: View {
             QuotaLinear(gauge: gauge)
             // Le pourcentage prend la couleur d'alerte : le niveau ne repose pas sur la barre seule.
             Text(verbatim: Fmt.percent(gauge.used)).fontWeight(.semibold).monospacedDigit().fixedSize()
-                .foregroundStyle(gauge.level == .normal ? AnyShapeStyle(.primary) : AnyShapeStyle(gauge.color(neutral: neutral)))
+                .foregroundStyle(gauge.level == .normal ? AnyShapeStyle(.primary) : AnyShapeStyle(gauge.color))
             if reset != .none, let r = gauge.reset(short: reset == .short) {
                 Text(verbatim: r).foregroundStyle(.tertiary).fixedSize()
             }
@@ -1052,14 +1047,11 @@ struct UsageWidgetContent: View {
     var showControls = true
 
     var body: some View {
-        Group {
-            switch family {
-            case .systemSmall: UsageSmallView(report: report)
-            case .systemMedium: UsageMediumView(report: report, showControls: showControls)
-            case .systemLarge: UsageLargeView(report: report, showControls: showControls)
-            default: UsageXLView(report: report, showControls: showControls)
-            }
+        switch family {
+        case .systemSmall: UsageSmallView(report: report)
+        case .systemMedium: UsageMediumView(report: report, showControls: showControls)
+        case .systemLarge: UsageLargeView(report: report, showControls: showControls)
+        default: UsageXLView(report: report, showControls: showControls)
         }
-        .environment(\.neutralInk, true)
     }
 }
