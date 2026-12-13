@@ -1,5 +1,12 @@
 # Changelog
 
+## Brief 1.4.0 · Usage Claude 1.5.1 · Plus de bleu · 2026-12-13
+
+- **Brief passe à l'encre neutre** (blanc en sombre, noir en clair) : filtre actif de la bibliothèque, étincelles, pastilles de projet, blocs « Critères » et « À trancher », boutons « Copier », « Réparer… » et « Enregistrer ». Il ne reste aucun #64d2ff.
+- **Assistants de configuration** (Brief et Usage Claude) : coches, puces automatiques, bouton principal et case « facturation API » à l'encre. Le champ « Code affiché » perd l'anneau de focus bleu du système au profit d'un contour neutre.
+- La sélection de texte suit toujours la couleur de surbrillance choisie dans macOS.
+- GIF de démo refaits ; palette à 96 couleurs pour rester sous 6 Mo.
+
 ## Usage Claude 1.5.0 · Popover densifié · 2026-12-13
 
 - **La prévision remplace le cumul dans le popover** : même graphe et même médiane que l'onglet Prévision, budget en pointillé, et un clic ouvre le détail. À côté, la fin de période prévue et sa fourchette à 80 %, le réel et l'attendu à ce jour, l'écart au plan, le rythme actuel et le reste du budget. Le pointillé ne dépasse plus le chiffre annoncé par la légende.

@@ -4,6 +4,7 @@ import SwiftUI
 struct SetupView: View {
     @Bindable var model: SetupModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var codeFocused: Bool
 
     private enum Current { case location, cli, account, trial, widget, none }
 
@@ -64,8 +65,15 @@ struct SetupView: View {
                         .foregroundStyle(.secondary)
                     HStack(spacing: 6) {
                         Button("Ouvrir la page") { model.openLoginPage() }
+                        // Champ nu : l'anneau de focus système est bleu, le contour neutre le remplace.
                         TextField("Code affiché", text: $model.loginCode)
-                            .textFieldStyle(.roundedBorder)
+                            .textFieldStyle(.plain)
+                            .focused($codeFocused)
+                            .padding(.horizontal, 7).padding(.vertical, 4)
+                            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 6))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.ink.opacity(codeFocused ? 0.35 : 0), lineWidth: 1)
+                            }
                             .onSubmit { model.submitLoginCode() }
                         Button("Valider") { model.submitLoginCode() }
                             .disabled(model.loginCode.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -76,6 +84,7 @@ struct SetupView: View {
         } else {
             Toggle("J'utilise la facturation API (compte Console)", isOn: $model.useConsole)
                 .toggleStyle(.checkbox)
+                .tint(Theme.ink)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .disabled(model.isRunning)
@@ -109,7 +118,7 @@ struct SetupView: View {
     private var optionalRow: some View {
         OptionalRow(symbol: "arrow.turn.down.left", title: "Collage direct", detail: model.paste.detail, failed: false) {
             if model.paste.isDone {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.ink)
             } else {
                 Button("Autoriser…") { model.requestPaste() }.controlSize(.small)
             }
@@ -151,7 +160,7 @@ struct SetupView: View {
             Button(model.widget.isDone ? "Terminer" : "Terminer sans widget") { model.finish() }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
+                .tint(Theme.ink)
         } else {
             Button {
                 model.configure()
@@ -166,7 +175,7 @@ struct SetupView: View {
             }
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.borderedProminent)
-            .tint(Theme.accent)
+            .tint(Theme.ink)
             .disabled(model.isRunning)
         }
     }
