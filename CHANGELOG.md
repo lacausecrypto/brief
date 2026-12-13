@@ -1,5 +1,13 @@
 # Changelog
 
+## Usage Claude 1.5.0 · Popover densifié · 2026-12-13
+
+- **La prévision remplace le cumul dans le popover** : même graphe et même médiane que l'onglet Prévision, budget en pointillé, et un clic ouvre le détail. À côté, la fin de période prévue et sa fourchette à 80 %, le réel et l'attendu à ce jour, l'écart au plan, le rythme actuel et le reste du budget. Le pointillé ne dépasse plus le chiffre annoncé par la légende.
+- **Six chiffres en tête** (coût, aujourd'hui, rythme récent, sessions, cache lu, contexte par appel), animés quand ils changent, avec le quota 7 j et le bouton ↻ sur la ligne des filtres.
+- **Répartition en anneaux** (modèles et types de tokens) à côté du coût par modèle, dont le graphe commence au début de l'historique. Cinq projets dans « Où ».
+- **Les trois sessions les plus coûteuses** : un clic copie la commande `claude --resume`.
+- Le popover passe à 640 pt de large. `--demo-popover` accepte `--budget N`.
+
 ## Usage Claude 1.4.0 · Prévision · 2026-12-13
 
 - **Onglet « Prévision » (⌘2)** : le cumul réel jusqu'à la fin de la période calendaire (journée en pas horaire, semaine, mois, trimestre), avec en regard la trajectoire attendue en début de période, la médiane prévue et une fourchette à 80 %. Le modèle combine un rythme pondéré (demi-vie 7 j), le profil des jours de la semaine et 2 000 tirages par blocs de 7 jours, à graine fixe : deux rafraîchissements donnent le même chiffre.

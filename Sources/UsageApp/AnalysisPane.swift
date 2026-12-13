@@ -196,9 +196,7 @@ struct AnalysisView: View {
         }
     }
 
-    private func budgetAmount(_ f: UsageForecast) -> Double? {
-        model.monthlyBudget.map { f.horizon.budget(monthly: $0, interval: f.interval) }
-    }
+    private func budgetAmount(_ f: UsageForecast) -> Double? { f.budgetAmount(monthly: model.monthlyBudget) }
 
     @ViewBuilder
     private func forecast(_ r: UsageReport, _ h: [CGFloat]) -> some View {
@@ -449,11 +447,12 @@ private struct AnalysisKeys: View {
 
 // MARK: Popover (résumé)
 
+/// Le popover de la barre des menus : la période lue d'un coup d'œil, prévision comprise, sans ouvrir l'Analyse.
 struct PopoverSummary: View {
     @Bindable var model: UsageModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(verbatim: "Usage Claude").font(.system(size: 13, weight: .semibold))
                 if let r = model.report {
@@ -463,48 +462,96 @@ struct PopoverSummary: View {
                 Segmented(options: UsagePeriod.allCases, label: \.label, selection: $model.period)
                 Segmented(options: UsageScope.allCases, label: \.label, selection: $model.scope)
             }
-            FilterPills(model: model)
             if let r = model.report {
                 if r.lastScan == nil {
                     Text("Premier scan des transcripts en cours…").font(.system(size: 12)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: 120)
                 } else {
-                    KPIRow(report: r)
-                    block("p-cumul", "Cumul et projection", CumulativeChart.caption(r, forecast: model.forecast, monthlyBudget: model.monthlyBudget), height: 112) {
-                        CumulativeChart(report: r, hover: hover("p-cumul"))
+                    HStack(spacing: 10) {
+                        FilterPills(model: model)
+                        Spacer(minLength: 0)
+                        QuotaInline(report: r)
+                        RefreshButton(model: model)
                     }
-                    block("p-models", "Coût par modèle", "", height: 120) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ModelAreaChart(report: r, hover: hover("p-models"))
-                            ModelLegend(report: r, onSelect: model.selectModel)
-                        }
-                    }
+                    .frame(minHeight: 18)
+                    PopoverKPIBand(report: r)
+                    forecastRow(r)
                     HStack(alignment: .top, spacing: 8) {
-                        block("p-where", "Où", "", height: 84) {
-                            ProjectBars(report: r, limit: 4, interactive: true, onSelectProject: model.selectProject)
+                        block("p-models", "Coût par modèle", "", height: 100) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                ModelAreaChart(report: r, hover: hover("p-models"), xLabels: 4, fromHistory: true)
+                                ModelLegend(report: r, onSelect: model.selectModel)
+                            }
                         }
-                        block("p-when", "Quand", String(localized: "7 j"), height: 84) { HeatmapView(report: r, interactive: true) }
+                        block("p-rings", "Répartition", "", height: 100) { ShareRings(report: r, compact: true) }
+                            .frame(width: 256)
+                    }
+                    .zIndex(model.activeChart == "p-models" ? 1 : 0)
+                    HStack(alignment: .top, spacing: 8) {
+                        block("p-where", "Où", Fmt.projects(r.projects.count), height: 96) {
+                            ProjectBars(report: r, limit: 5, interactive: true, onSelectProject: model.selectProject)
+                        }
+                        block("p-when", "Quand", String(localized: "7 j"), height: 96) { HeatmapView(report: r, interactive: true) }
                     }
                     .zIndex(["p-where", "p-when"].contains(model.activeChart) ? 1 : 0)
-                    Button { model.onOpenAnalysis() } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "chart.xyaxis.line")
-                            Text("Analyse complète")
-                            Spacer()
-                            Text("sessions, cache, flux, calendrier").foregroundStyle(.secondary)
-                            Image(systemName: "arrow.up.forward.app")
+                    if !r.allSessions.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ModuleTitle(text: "Sessions les plus coûteuses", trailing: String(localized: "clic : copie la commande de reprise"))
+                            ForEach(r.allSessions.prefix(3)) { s in SessionRow(session: s) { model.copy("claude --resume \(s.id)") } }
                         }
-                        .font(.system(size: 11.5, weight: .medium))
-                        .padding(.horizontal, 10).padding(.vertical, 7)
-                        .background(UsagePalette.ink.opacity(0.08), in: .rect(cornerRadius: Theme.inner))
-                        .contentShape(.rect)
+                        .usageModule()
                     }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.return, modifiers: .command)
+                    footer
                     UsageNotice(report: r)
                 }
             }
         }
+    }
+
+    /// Prévision et indicateurs quand l'historique suffit, sinon le cumul de la période.
+    @ViewBuilder private func forecastRow(_ r: UsageReport) -> some View {
+        if let f = model.forecast {
+            HStack(alignment: .top, spacing: 8) {
+                block("p-fc", "Prévision · \(f.label)", String(localized: "clic : détail"), height: 124) {
+                    ForecastChart(forecast: f, budget: f.budgetAmount(monthly: model.monthlyBudget), compact: true, hover: hover("p-fc"))
+                        .contentShape(.rect)
+                        .onTapGesture(perform: openForecast)
+                }
+                ForecastDigest(forecast: f, monthlyBudget: model.monthlyBudget)
+                    .frame(width: 256)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .usageModule()
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .zIndex(model.activeChart == "p-fc" ? 1 : 0)
+        } else {
+            block("p-cumul", "Cumul et projection", CumulativeChart.caption(r, forecast: nil, monthlyBudget: model.monthlyBudget), height: 112) {
+                CumulativeChart(report: r, hover: hover("p-cumul"))
+            }
+        }
+    }
+
+    private var footer: some View {
+        Button { model.onOpenAnalysis() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chart.xyaxis.line")
+                Text("Analyse complète")
+                Spacer()
+                Text("prévision, sessions, cache, projets").foregroundStyle(.secondary)
+                Text(verbatim: "⌘↩").foregroundStyle(.tertiary)
+            }
+            .font(.system(size: 11.5, weight: .medium))
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(UsagePalette.ink.opacity(0.08), in: .rect(cornerRadius: Theme.inner))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.return, modifiers: .command)
+    }
+
+    private func openForecast() {
+        model.tab = .forecast
+        model.onOpenAnalysis()
     }
 
     private func hover(_ id: String) -> ChartHover { ChartHover(date: $model.hoverDate, showsTooltip: model.activeChart == id) }
@@ -518,6 +565,35 @@ struct PopoverSummary: View {
         .usageModule()
         .onHover { model.setActive(id, $0) }
         .zIndex(model.activeChart == id ? 1 : 0)
+    }
+}
+
+/// Six chiffres sur une ligne : la version courte du bandeau de l'Analyse.
+private struct PopoverKPIBand: View {
+    let report: UsageReport
+
+    var body: some View {
+        let r = report
+        HStack(spacing: 0) {
+            KPI(label: "Coût \(r.period.label)", value: Fmt.money(r.cost), detail: Fmt.delta(r.cost, r.previousCost))
+            rule
+            KPI(label: "Aujourd'hui", value: Fmt.money(r.todayCost), detail: String(localized: "moy. 7 j \(Fmt.money(r.dailyAverage))"))
+            rule
+            KPI(label: "Rythme récent", value: String(localized: "\(Fmt.money(r.recentDailyRate)) / j"),
+                detail: String(localized: "\(Fmt.money(r.recentDailyRate * 30)) / 30 j"))
+            rule
+            KPI(label: "Sessions", value: r.countedSessions.count.formatted(), detail: String(localized: "médiane \(Fmt.money(r.medianSessionCost))"))
+            rule
+            KPI(label: "Cache lu", value: Fmt.percent(r.cacheShare), detail: String(localized: "\(Fmt.signedMoney(r.cacheNet)) évités"))
+            rule
+            KPI(label: "Contexte / appel", value: Fmt.tokens(r.avgContext), detail: String(localized: "pic \(Fmt.tokens(r.peakContext))"))
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(.primary.opacity(0.05), in: .rect(cornerRadius: Theme.inner))
+    }
+
+    private var rule: some View {
+        Rectangle().fill(.primary.opacity(0.1)).frame(width: 0.5, height: 30).padding(.horizontal, 7)
     }
 }
 

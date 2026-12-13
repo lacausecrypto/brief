@@ -211,7 +211,7 @@ struct UsageRootView: View {
     var body: some View {
         PopoverSummary(model: model)
             .padding(16)
-            .frame(width: 600)
+            .frame(width: 640)
             .overlay(alignment: .bottom) {
                 if let toast = model.toast {
                     Text(toast)

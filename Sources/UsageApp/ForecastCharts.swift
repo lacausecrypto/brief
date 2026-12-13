@@ -21,6 +21,47 @@ extension UsageForecast {
     var caption: String {
         String(localized: "≈ \(Fmt.money(end.median)) fin \(label) · 80 % : \(Fmt.money(end.low)) – \(Fmt.money(end.high))")
     }
+
+    var gapText: String { gap.map(Fmt.signedMoney) ?? "–" }
+
+    /// Le sens de l'écart en mots : la couleur seule ne dit rien.
+    var gapDetail: String {
+        guard let gap, let plan = planNow else { return String(localized: "pas d'historique avant") }
+        guard plan > 0.005 else { return "" }
+        let r = gap / plan
+        if abs(r) < 0.03 { return String(localized: "dans le plan") }
+        return r > 0 ? String(localized: "↑ \(Fmt.percent(r)) au-dessus") : String(localized: "↓ \(Fmt.percent(-r)) en dessous")
+    }
+
+    /// Budget ramené à l'horizon affiché.
+    func budgetAmount(monthly: Double?) -> Double? {
+        monthly.map { horizon.budget(monthly: $0, interval: interval) }
+    }
+
+    /// État du budget en une phrase : dépassé, dépassement prévu, ou ce qui reste.
+    func statusText(_ s: BudgetStatus) -> String {
+        let risk = Fmt.percent(s.probability)
+        switch s.crossing {
+        case .already(let d):
+            return String(localized: "Dépassé le \(when(d)) de \(Fmt.money(-s.remaining))")
+        case .projected(let d):
+            return String(localized: "Dépassement prévu vers le \(when(d)) · probabilité \(risk)")
+        case .none:
+            let perDay = s.perDay.map { String(localized: "\(Fmt.money($0)) / j possibles") } ?? ""
+            return String(localized: "Reste \(Fmt.money(s.remaining)) · \(perDay) · risque \(risk)")
+        }
+    }
+}
+
+extension UsageQuota.Gauge.Level {
+    /// Pastille d'état : neutre, jaune, rouge.
+    var dot: Color {
+        switch self {
+        case .normal: Color.primary.opacity(0.35)
+        case .warning: UsagePalette.warning
+        case .critical: UsagePalette.critical
+        }
+    }
 }
 
 // MARK: Graphe principal
@@ -222,7 +263,7 @@ struct ForecastPanel: View {
                     stat("Attendu à ce jour", f.planNow.map(Fmt.money) ?? "–")
                 }
                 GridRow {
-                    stat("Écart au plan", gapText(f), detail: gapDetail(f))
+                    stat("Écart au plan", f.gapText, detail: f.gapDetail)
                     stat("Rythme actuel", String(localized: "\(Fmt.money(f.rate)) / j"),
                          detail: f.planRate.map { String(localized: "au départ \(Fmt.money($0)) / j") } ?? "")
                 }
@@ -247,18 +288,54 @@ struct ForecastPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func gapText(_ f: UsageForecast) -> String {
-        guard let gap = f.gap else { return "–" }
-        return Fmt.signedMoney(gap)
+}
+
+/// Les indicateurs de la prévision en colonne étroite (popover) : fin prévue, écart, rythme, état du budget.
+struct ForecastDigest: View {
+    let forecast: UsageForecast
+    let monthlyBudget: Double?
+
+    var body: some View {
+        let f = forecast
+        VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Fin \(f.label) prévue").font(.system(size: 9.5)).foregroundStyle(.secondary).lineLimit(1)
+                Text("≈ \(Fmt.money(f.end.median))").font(.system(size: 21, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .contentTransition(.numericText())
+                Text("80 % : \(Fmt.money(f.end.low)) – \(Fmt.money(f.end.high))").font(.system(size: 9.5)).foregroundStyle(.tertiary).lineLimit(1)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 5) {
+                GridRow {
+                    stat("Réel à ce jour", Fmt.money(f.actualNow), detail: "")
+                    stat("Attendu à ce jour", f.planNow.map(Fmt.money) ?? "–", detail: "")
+                }
+                GridRow {
+                    stat("Écart au plan", f.gapText, detail: f.gapDetail)
+                    stat("Rythme actuel", String(localized: "\(Fmt.money(f.rate)) / j"),
+                         detail: f.planRate.map { String(localized: "au départ \(Fmt.money($0)) / j") } ?? "")
+                }
+            }
+            Spacer(minLength: 0)
+            if let b = monthlyBudget {
+                let st = f.budget(monthly: b)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Circle().fill(st.level.dot).frame(width: 6, height: 6)
+                    Text(f.statusText(st)).font(.system(size: 9.5)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text("Budget : à régler dans Analyse › Prévision").font(.system(size: 9.5)).foregroundStyle(.tertiary).lineLimit(2)
+            }
+        }
     }
 
-    /// Le sens de l'écart en mots : la couleur seule ne dit rien.
-    private func gapDetail(_ f: UsageForecast) -> String {
-        guard let gap = f.gap, let plan = f.planNow else { return String(localized: "pas d'historique avant") }
-        guard plan > 0.005 else { return "" }
-        let r = gap / plan
-        if abs(r) < 0.03 { return String(localized: "dans le plan") }
-        return r > 0 ? String(localized: "↑ \(Fmt.percent(r)) au-dessus") : String(localized: "↓ \(Fmt.percent(-r)) en dessous")
+    private func stat(_ label: LocalizedStringKey, _ value: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 12.5, weight: .semibold, design: .rounded)).monospacedDigit().lineLimit(1)
+                .contentTransition(.numericText())
+            if !detail.isEmpty { Text(detail).font(.system(size: 8.5)).foregroundStyle(.tertiary).lineLimit(1) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -295,34 +372,14 @@ private struct BudgetField: View {
         if let b = model.monthlyBudget {
             let s = forecast.budget(monthly: b)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Circle().fill(color(s.level)).frame(width: 6, height: 6)
-                Text(statusText(s)).font(.system(size: 10)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Circle().fill(s.level.dot).frame(width: 6, height: 6)
+                Text(forecast.statusText(s)).font(.system(size: 10)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
         } else {
             Text("Sans budget, seul le quota sert de seuil.").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
     }
 
-    private func color(_ level: UsageQuota.Gauge.Level) -> Color {
-        switch level {
-        case .normal: Color.primary.opacity(0.35)
-        case .warning: UsagePalette.warning
-        case .critical: UsagePalette.critical
-        }
-    }
-
-    private func statusText(_ s: BudgetStatus) -> String {
-        let risk = Fmt.percent(s.probability)
-        switch s.crossing {
-        case .already(let d):
-            return String(localized: "Dépassé le \(forecast.when(d)) de \(Fmt.money(-s.remaining))")
-        case .projected(let d):
-            return String(localized: "Dépassement prévu vers le \(forecast.when(d)) · probabilité \(risk)")
-        case .none:
-            let perDay = s.perDay.map { String(localized: "\(Fmt.money($0)) / j possibles") } ?? ""
-            return String(localized: "Reste \(Fmt.money(s.remaining)) · \(perDay) · risque \(risk)")
-        }
-    }
 }
 
 /// Notification et barre des menus colorée en cas de dépassement projeté.

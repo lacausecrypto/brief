@@ -58,6 +58,8 @@ struct QuotaInline: View {
 /// Où va l'argent : anneau extérieur par modèle, anneau intérieur par type de token, total au centre.
 struct ShareRings: View {
     let report: UsageReport
+    /// Colonne étroite (popover) : les montants seuls, la part se lit sur l'anneau.
+    var compact = false
     @Environment(\.colorScheme) private var scheme
 
     private struct Slice: Identifiable {
@@ -119,7 +121,7 @@ struct ShareRings: View {
                     RoundedRectangle(cornerRadius: 2).fill(s.color).frame(width: 7, height: 7)
                     Text(s.label).lineLimit(1).layoutPriority(1)
                     Spacer(minLength: 2)
-                    Text(Fmt.percent(s.value / total)).foregroundStyle(.secondary).monospacedDigit()
+                    if !compact { Text(Fmt.percent(s.value / total)).foregroundStyle(.secondary).monospacedDigit() }
                     Text(Fmt.money(s.value)).monospacedDigit().frame(width: 42, alignment: .trailing)
                 }
                 .font(.system(size: 9))
