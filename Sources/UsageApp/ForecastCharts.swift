@@ -411,7 +411,7 @@ struct RefreshButton: View {
             if let t = model.computedAt {
                 Text("calculé à \(t.formatted(.dateTime.hour().minute()))").font(.system(size: 9.5)).foregroundStyle(.tertiary).lineLimit(1)
             }
-            Button { Task { await model.scan() } } label: {
+            Button { Task { await model.scan(quota: .always) } } label: {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 10, weight: .semibold))
                     .rotationEffect(.degrees(model.scanning ? 360 : 0))
@@ -422,7 +422,7 @@ struct RefreshButton: View {
             }
             .buttonStyle(.plain)
             .disabled(model.scanning)
-            .help("Rescanner les transcripts et recalculer (⌘R)")
+            .help("Rescanner les transcripts, relever le quota et recalculer (⌘R)")
             .keyboardShortcut("r", modifiers: .command)
         }
     }

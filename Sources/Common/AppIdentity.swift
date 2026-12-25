@@ -25,4 +25,9 @@ enum AppIdentity {
         overrideDirectory("CLAUDE_CONFIG_DIR")?.appending(path: ".claude.json")
             ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude.json")
     }
+
+    /// Relevés de quota de l'app Claude Desktop.
+    static var claudeDesktopUsage: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/Claude/plan-usage-history.json")
+    }
 }

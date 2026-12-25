@@ -142,6 +142,8 @@ struct ProjectCost: Identifiable, Sendable {
     var mainCalls = 0
     var subCalls = 0
     var sessions = 0
+    /// Part du quota hebdomadaire consommée sur la période ; au-delà de 1, plus d'une semaine entière.
+    var quota: Double = 0
 }
 
 /// Un flux projet → modèle → type de token, en dollars (diagramme de flux).
@@ -165,6 +167,7 @@ struct SessionCost: Identifiable, Sendable {
     /// Famille qui porte le plus de coût dans la session.
     let family: String
     let subCost: Double
+    var quota: Double = 0
 
     var costPerCall: Double { calls == 0 ? 0 : cost / Double(calls) }
     var duration: TimeInterval { max(ended.timeIntervalSince(started), 0) }
@@ -203,19 +206,36 @@ struct UsageQuota: Codable, Sendable, Equatable {
         /// 0…1, depuis le début de la fenêtre ; `nil` sans heure de reset.
         let elapsed: Double?
         let resetsAt: Date?
+        /// Âge du relevé, en secondes.
+        var age: TimeInterval = 0
         var id: Span { span }
+        /// Au-delà d'une heure, l'affichage donne l'âge du relevé à la place du reset.
+        var isStale: Bool { age >= 3600 }
 
         var level: Level { used >= 0.9 ? .critical : used >= 0.75 ? .warning : .normal }
     }
 
+    /// Reprend d'un autre relevé l'heure de reset qui manque, s'il porte sur la même fenêtre.
+    func fillingResets(from other: UsageQuota) -> UsageQuota {
+        func fill(_ w: Window?, _ o: Window?, _ span: Gauge.Span) -> Window? {
+            guard let w, w.resetsAt == nil, let r = o?.resetsAt,
+                  r > capturedAt, r.addingTimeInterval(-span.duration) <= capturedAt else { return w }
+            return Window(usedPercentage: w.usedPercentage, resetsAt: r)
+        }
+        return UsageQuota(capturedAt: capturedAt, fiveHour: fill(fiveHour, other.fiveHour, .fiveHour),
+                          sevenDay: fill(sevenDay, other.sevenDay, .sevenDay))
+    }
+
     /// Fenêtres encore en cours : une fenêtre dont l'heure de reset est passée a été remise à zéro
-    /// côté Claude, son pourcentage ne veut plus rien dire.
+    /// côté Claude, son pourcentage ne veut plus rien dire. Sans heure de reset, elle est finie au plus tard
+    /// une durée de fenêtre après le relevé.
     func gauges(now: Date) -> [Gauge] {
         [(Gauge.Span.fiveHour, fiveHour), (.sevenDay, sevenDay)].compactMap { span, w in
             guard let w else { return nil }
-            if let r = w.resetsAt, r <= now { return nil }
+            let age = now.timeIntervalSince(capturedAt)
+            if w.resetsAt.map({ $0 <= now }) ?? (age >= span.duration) { return nil }
             let elapsed = w.resetsAt.map { min(max(1 - $0.timeIntervalSince(now) / span.duration, 0), 1) }
-            return Gauge(span: span, used: min(max(w.usedPercentage, 0), 100) / 100, elapsed: elapsed, resetsAt: w.resetsAt)
+            return Gauge(span: span, used: min(max(w.usedPercentage, 0), 100) / 100, elapsed: elapsed, resetsAt: w.resetsAt, age: max(age, 0))
         }
     }
 }
@@ -260,7 +280,10 @@ struct UsageReport: Sendable {
     var historyStart: Date?
     /// 26 semaines, du lundi au dimanche, pour le calendrier.
     var days: [DayStat] = []
+    /// Les 5 premiers projets, puis « autres ».
     var projects: [ProjectCost] = []
+    /// Tous les projets de la période, même minimes.
+    var allProjects: [ProjectCost] = []
     var flows: [UsageFlow] = []
     var todayCost: Double = 0
     /// Moyenne quotidienne des 7 jours précédant aujourd'hui.
@@ -269,6 +292,8 @@ struct UsageReport: Sendable {
     /// Toutes les sessions de la période, par coût décroissant.
     var allSessions: [SessionCost] = []
     var quota: UsageQuota?
+    /// Usage en part du quota 7 j ; `nil` sans relevé.
+    var weekly: QuotaUsage?
     /// Modèles rencontrés sans tarif connu : leurs tokens sont comptés, pas leur coût.
     var unpriced: [String] = []
 
@@ -369,6 +394,7 @@ final class UsageStore {
               ctx_over INTEGER NOT NULL DEFAULT 0,
               PRIMARY KEY(hour, sid, sub, model)
             );
+            CREATE TABLE IF NOT EXISTS usage_quota(captured INTEGER PRIMARY KEY, seven REAL NOT NULL);
             """)
         // Base antérieure à `ctx_over` : la colonne est ajoutée, le changement de règles (v3) force le re-scan qui la remplit.
         var columns = Set<String>()
@@ -391,9 +417,76 @@ final class UsageStore {
                    [.text(key), .text(value)])
     }
 
-    /// Vide les agrégats (changement de tarifs ou de règles) : le scan suivant repart de zéro.
+    /// Garde chaque relevé du quota 7 j (en %) : ni Claude Code ni Claude Desktop n'en tiennent un historique complet.
+    func recordQuota(_ readings: [UsageQuota]) throws {
+        try db.transaction {
+            let stmt = try db.statement("INSERT OR IGNORE INTO usage_quota(captured, seven) VALUES (?, ?)")
+            for r in readings {
+                // Un relevé sans date (`distantPast`) ne se place pas dans une semaine.
+                guard let seven = r.sevenDay, r.capturedAt.timeIntervalSince1970 > 0 else { continue }
+                try stmt.run([.int(Int64(r.capturedAt.timeIntervalSince1970)), .double(seven.usedPercentage)])
+            }
+            // Claude Desktop ne donne pas l'heure de reset : la dernière connue cale toutes les semaines.
+            if let reset = readings.compactMap({ $0.sevenDay?.resetsAt }).max() {
+                try setMeta("quota_reset7", String(reset.timeIntervalSince1970))
+            }
+        }
+    }
+
+    /// Un relevé par heure au plus, le dernier : le grain des coûts.
+    func quotaReadings() throws -> [QuotaReading] {
+        var out: [QuotaReading] = []
+        try db.each("SELECT MAX(captured), seven FROM usage_quota GROUP BY captured / 3600 ORDER BY captured") {
+            out.append(QuotaReading(date: Date(timeIntervalSince1970: Double($0.int(0))), used: min(max($0.double(1) / 100, 0), 1)))
+        }
+        return out
+    }
+
+    /// Le quota compte tout l'usage : ni périmètre, ni filtre, ni projet exclu.
+    private func quotaHistory(from: Date, now: Date) throws -> QuotaUsage? {
+        let reset = try meta("quota_reset7").flatMap(Double.init).map(Date.init(timeIntervalSince1970:))
+        var hourly: [Int64: Double] = [:]
+        try db.each("SELECT hour, SUM(cost_in + cost_cw + cost_cr + cost_out) FROM usage_hourly WHERE hour >= ? GROUP BY hour",
+                    [.int(Int64(from.timeIntervalSince1970) / 3600)]) { hourly[$0.int(0)] = $0.double(1) }
+        guard let history = QuotaHistory(readings: try quotaReadings(), reset: reset, hourly: hourly,
+                                         since: max(from, try historyStart() ?? from), now: now) else { return nil }
+        var usage = QuotaUsage(history: history, total: history.perDollar.reduce(into: [:]) { $0[$1.key] = $1.value * (hourly[$1.key] ?? 0) })
+        usage.excluded.weeks = Array(repeating: 0, count: history.weeks.count)
+        if !excludedProjects.isEmpty {
+            try db.each("""
+                SELECT h.hour, SUM(h.cost_in + h.cost_cw + h.cost_cr + h.cost_out)
+                FROM usage_hourly h JOIN usage_sessions s USING(sid) WHERE h.hour >= ? AND (\(excludedClause)) GROUP BY h.hour
+                """, [.int(Int64(from.timeIntervalSince1970) / 3600)]) { r in
+                let hour = r.int(0), cost = r.double(1)
+                usage.excluded.cost += cost
+                if let w = history.weekIndex(Date(timeIntervalSince1970: Double(hour) * 3600)) {
+                    usage.excluded.weeks[w] += cost * (history.perDollar[hour] ?? 0)
+                }
+            }
+        }
+        return usage
+    }
+
+    /// Vide les agrégats (changement de tarifs ou de règles) : le scan suivant repart de zéro. Les relevés de quota restent.
     func reset() throws {
         try db.exec("DELETE FROM usage_files; DELETE FROM usage_seen; DELETE FROM usage_sessions; DELETE FROM usage_hourly;")
+    }
+
+    /// Tarife en place les lignes d'un modèle scanné avant d'avoir un tarif. Le calcul part des tokens agrégés :
+    /// il est exact au tarif standard, mais ne voit ni le mode fast ni un palier de prix par appel.
+    func repriceUnpriced() throws {
+        var updates: [[SQLiteConnection.Value]] = []
+        try db.each("SELECT rowid, model, input, cw5, cw1h, cr, output FROM usage_hourly WHERE priced = 0") { r in
+            let call = UsagePricing.Call(input: r.int(2), cacheWrite5m: r.int(3), cacheWrite1h: r.int(4),
+                                         cacheRead: r.int(5), output: r.int(6))
+            guard let c = UsagePricing.cost(model: r.text(1), call: call) else { return }
+            updates.append([.double(c.input), .double(c.cacheWrite), .double(c.cacheRead), .double(c.output), .int(r.int(0))])
+        }
+        guard !updates.isEmpty else { return }
+        try db.transaction {
+            let stmt = try db.statement("UPDATE usage_hourly SET cost_in = ?, cost_cw = ?, cost_cr = ?, cost_out = ?, priced = 1 WHERE rowid = ?")
+            for u in updates { try stmt.run(u) }
+        }
     }
 
     // MARK: Fichiers
@@ -495,11 +588,13 @@ final class UsageStore {
 
     private func scopeClause(_ scope: UsageScope) -> String {
         let human = scope == .human ? " AND s.human = 1" : ""
-        guard !excludedProjects.isEmpty else { return human }
-        let excluded = excludedProjects
+        return excludedProjects.isEmpty ? human : "AND NOT COALESCE(\(excludedClause), 0)" + human
+    }
+
+    private var excludedClause: String {
+        excludedProjects
             .map { "s.dir LIKE '%\($0.replacingOccurrences(of: "'", with: "''"))%'" }
             .joined(separator: " OR ")
-        return "AND NOT COALESCE(\(excluded), 0)" + human
     }
 
     func report(period: UsagePeriod, scope: UsageScope, filter: UsageFilter = UsageFilter(),
@@ -525,6 +620,13 @@ final class UsageStore {
         let shapeStart = calendar.date(byAdding: .day, value: -28, to: todayStart)!
         let loadFrom = min(previousStart, weekStart, heatStart, calendarStart)
 
+        rep.weekly = try quotaHistory(from: loadFrom, now: now)
+        let perDollar = rep.weekly?.history.perDollar ?? [:]
+        let weekCount = rep.weekly?.history.weeks.count ?? 0
+        var weekOf: [Int64: Int] = [:]
+        for h in perDollar.keys { weekOf[h] = rep.weekly?.history.weekIndex(Date(timeIntervalSince1970: Double(h) * 3600)) }
+        var projectWeeks: [String: QuotaUsage.ProjectWeeks] = [:]
+
         var buckets = zip(edges, edges.dropFirst()).map { UsageBucket(start: $0, end: $1) }
         var dayIndex: [Date: Int] = [:]
         var cursor = calendarStart
@@ -536,7 +638,7 @@ final class UsageStore {
 
         struct SessionAcc {
             var project = ""
-            var cost = 0.0, subCost = 0.0, calls = 0, peak = 0.0
+            var cost = 0.0, subCost = 0.0, calls = 0, peak = 0.0, quota = 0.0
             var first = Int64.max, last = Int64.min
             var byFamily: [String: Double] = [:]
         }
@@ -563,9 +665,16 @@ final class UsageStore {
             """, [.int(Int64(loadFrom.timeIntervalSince1970) / 3600)]) { r in
             let model = Self.family(r.text(2))
             let project = Self.projectLabel(r.text(17))
-            if let f = filter.project, f != project { return }
             if let f = filter.model, f != model { return }
             let hour = r.int(0)
+            let rowCost = r.double(9) + r.double(10) + r.double(11) + r.double(12)
+            let quota = rowCost * (perDollar[hour] ?? 0)
+            if let w = weekOf[hour], rowCost > 0 {
+                projectWeeks[project, default: .init(name: project, weeks: Array(repeating: 0, count: weekCount))].weeks[w] += quota
+                projectWeeks[project]!.cost += rowCost
+            }
+            if let f = filter.project, f != project { return }
+            if quota > 0 { rep.weekly?.byHour[hour, default: [:]][model, default: 0] += quota }
             let info: HourInfo
             if let cached = hourCache[hour] { info = cached } else {
                 let d = Date(timeIntervalSince1970: Double(hour) * 3600)
@@ -630,6 +739,7 @@ final class UsageStore {
             modelCost[model, default: 0] += cost
             projectCost[project, default: ProjectCost(name: project, cost: 0, costByModel: [:])].cost += cost
             projectCost[project]!.costByModel[model, default: 0] += cost
+            projectCost[project]!.quota += quota
             if sub {
                 projectCost[project]!.subCost += cost
                 projectCost[project]!.subCalls += calls
@@ -643,6 +753,7 @@ final class UsageStore {
 
             var s = sessions[sid] ?? SessionAcc(project: project)
             s.cost += cost
+            s.quota += quota
             s.calls += calls
             if sub { s.subCost += cost } else { s.peak = max(s.peak, r.double(15)) }
             s.first = min(s.first, hour)
@@ -697,15 +808,18 @@ final class UsageStore {
         for i in rep.days.indices { rep.days[i].topProject = dayProjects[i].max { $0.value < $1.value }?.key ?? "" }
         for d in 0..<7 { for h in 0..<24 { rep.heatmapTop[d][h] = heatProjects[d][h].max { $0.value < $1.value }?.key ?? "" } }
 
-        // Top 5 projets, le reste regroupé : on ne lit pas une longue traîne.
+        // Top 5 projets, le reste regroupé ; `allProjects` garde la longue traîne pour les vues étendues.
         for (p, sids) in projectSessions { projectCost[p]?.sessions = sids.count }
-        let ranked = projectCost.values.filter { $0.cost >= 0.005 }.sorted { $0.cost > $1.cost }
+        rep.allProjects = projectCost.values.filter { $0.cost > 0 }.sorted { ($1.cost, $0.name) < ($0.cost, $1.name) }
+        rep.weekly?.projects = projectWeeks.values.sorted { ($1.cost, $0.name) < ($0.cost, $1.name) }
+        let ranked = rep.allProjects.filter { $0.cost >= 0.005 }
         rep.projects = Array(ranked.prefix(5))
         let rest = ranked.dropFirst(5)
         if !rest.isEmpty {
             var other = ProjectCost(name: Self.otherProjects, cost: 0, costByModel: [:])
             for p in rest {
                 other.cost += p.cost
+                other.quota += p.quota
                 other.mainCost += p.mainCost
                 other.subCost += p.subCost
                 other.mainCalls += p.mainCalls
@@ -737,7 +851,7 @@ final class UsageStore {
                 started: min(m?.started.map(Date.init(timeIntervalSince1970:)) ?? first, first),
                 ended: Date(timeIntervalSince1970: Double(s.last + 1) * 3600),
                 cost: s.cost, calls: s.calls, peakContext: s.peak, human: m?.human ?? true,
-                family: s.byFamily.max { $0.value < $1.value }?.key ?? Self.otherModels, subCost: s.subCost
+                family: s.byFamily.max { $0.value < $1.value }?.key ?? Self.otherModels, subCost: s.subCost, quota: s.quota
             )
         }
         .sorted { $0.cost > $1.cost }

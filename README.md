@@ -48,15 +48,18 @@ Elles ne partagent ni processus, ni App Group, ni base : chacune s'installe, se 
 
 L'icône de la barre des menus affiche le coût du jour. Clic : popover résumé (chiffres clés, cumul, coût par modèle, où, quand). Clic droit : Analyse complète, rafraîchir, ouverture de session, quitter.
 
-**Fenêtre Analyse** (`usageclaude://analyse`), quatre onglets `⌘1` à `⌘4` :
+**Fenêtre Analyse** (`usageclaude://analyse`), six onglets `⌘1` à `⌘6` :
 
 | Onglet | Graphes |
 |---|---|
 | Vue d'ensemble | cumul et projection, mix des modèles, coût par modèle, calendrier de 26 semaines, heatmap heure × jour, contexte par appel |
+| Prévision | fin de période prévue et fourchette à 80 %, rejeu à 7 jours, quotas 5 h et 7 j projetés jusqu'au reset |
 | Sessions | nuage appels × coût, coût par appel (médiane et 90ᵉ centile), sessions les plus chères |
 | Cache et tokens | coût par type de token, économie nette du cache, taux de cache |
-| Projets | coût par projet et modèle, thread principal vs subagents, flux projet → modèle → type de token |
+| Projets | coût par projet et modèle, thread principal vs subagents, flux projet → modèle → type de token ; « Voir les N projets » déplie la liste complète |
+| Quota | % de la limite hebdomadaire, de 0 à 100 % puis remise à zéro à chaque reset ; tableau de tous les projets, semaine par semaine |
 
+- **% du quota** : Anthropic ne publie que le pourcentage de l'instant. L'app garde chaque relevé et répartit la hausse entre deux relevés au prorata du coût. Sans relevé, la part est estimée d'après les semaines relevées et marquée « ≈ » ou en pointillé.
 - **Survol** : chaque graphe a une infobulle, et une ligne verticale suit le même instant dans les autres graphes temporels.
 - **Filtre croisé** : un clic sur un projet, un modèle ou un jour filtre tous les graphes ; `Échap` efface.
 - **Clic sur une session** : `claude --resume <id>` copié.
@@ -64,7 +67,7 @@ L'icône de la barre des menus affiche le coût du jour. Clic : popover résumé
 
 **Calcul** : scan incrémental de `~/.claude/projects/**/*.jsonl` au lancement puis toutes les 5 min (seuls les octets nouveaux sont relus), agrégé par heure × session × modèle dans SQLite. Coût en équivalent API aux tarifs Anthropic (palier Haiku long, écriture de cache 5 min ×1,25 / 1 h ×2, mode fast ×2), dédoublonnage `message.id + requestId` comme [ccusage](https://github.com/ryoppippi/ccusage), avec qui les totaux journaliers concordent à 0,15 % près. Un modèle sans tarif est signalé, jamais compté à 0 $. Les agrégats restent quand Claude Code purge ses transcripts.
 
-**Quota 5 h / 7 j** : lu dans le cache que Claude Code tient à jour dans `~/.claude.json` (CLI comme extension d'éditeur), rien à brancher. En complément, facultatif : le bouton « Activer » de l'assistant branche sur la statusline du CLI un petit script (`usage-claude-statusline.sh`, sh et `plutil` seulement) qui écrit `~/.claude/state/rate-limits.json` puis relaie ta statusline actuelle, toujours affichée. `settings.json` est sauvegardé avant (`settings.json.usage-claude.bak`) et « Retirer » remet la statusline d'origine à l'identique. Si ta statusline écrit déjà ce fichier, Usage Claude le lit sans rien toucher. La valeur la plus récente des deux sources gagne.
+**Quota 5 h / 7 j** : lu dans le cache que Claude Code tient à jour dans `~/.claude.json` (CLI comme extension d'éditeur), rien à brancher. ↻ (ou ⌘R) demande un relevé neuf au CLI avec `claude -p "/usage"`, sans consommer de token ; le scan automatique fait de même quand le relevé a plus d'une heure. En complément, facultatif : le bouton « Activer » de l'assistant branche sur la statusline du CLI un petit script (`usage-claude-statusline.sh`, sh et `plutil` seulement) qui écrit `~/.claude/state/rate-limits.json` puis relaie ta statusline actuelle, toujours affichée. `settings.json` est sauvegardé avant (`settings.json.usage-claude.bak`) et « Retirer » remet la statusline d'origine à l'identique. Si ta statusline écrit déjà ce fichier, Usage Claude le lit sans rien toucher. Les relevés de Claude Desktop (`plan-usage-history.json`) sont lus aussi, pour la même organisation. Le relevé le plus récent gagne ; passé une heure, son âge s'affiche à la place de l'heure de reset.
 
 **Exclure des projets** de l'analyse (sous-chaînes du dossier de projet) :
 
@@ -127,7 +130,7 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [jours] [--human]   # scan, puis coût et tokens par jour (comparable à ccusage)
 "$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y [--light]
 "$U" --demo-popover --period … [--project p] --at x,y [--light]   # popover de la barre des menus
-"$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
+"$U" --demo-analysis overview|forecast|sessions|cache|projects|quota --period … [--project p] [--all-projects] --at x,y
 "$U" --setup check               # état : location=… transcripts=… quota=absent|existing|ours cache=true|false widgets=…
 "$U" --setup quota-on|quota-off|move   # écrit dans la config Claude Code : CLAUDE_CONFIG_DIR=<dossier> pour essayer
 "$U" --demo-setup move|start|empty|done --at x,y
@@ -138,7 +141,7 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 ### Confidentialité
 
 - Tout reste local : `brief.sqlite` et `usage.sqlite` (SQLite WAL) dans `~/Library/Group Containers/<App Group>/`.
-- Usage Claude ne fait que lire les transcripts. Seul l'appel de Brief au CLI `claude` sort de la machine : sans outils, sans MCP, sans réglages ni persistance de session, depuis un dossier vide pour ne charger aucun `CLAUDE.md` de projet.
+- Usage Claude ne fait que lire les transcripts. Seuls les appels au CLI `claude` sortent de la machine : les demandes de Brief et, pour Usage Claude, la commande `/usage` qui relève le quota. Tous se font sans outils, sans MCP, sans réglages ni persistance de session, depuis un dossier neutre pour ne charger aucun `CLAUDE.md` de projet.
 - L'assistant télécharge l'installeur officiel de Claude Code depuis `claude.ai` seulement si le CLI est absent.
 - Usage Claude n'écrit dans la config de Claude Code (`settings.json`, statusline) que sur un clic « Activer », et le script ajouté ne fait qu'écrire un fichier local.
 - Ni serveur, ni télémétrie, ni analytics.
@@ -180,15 +183,18 @@ They share no process, App Group or database: each one installs, launches and qu
 
 The menu bar item shows today's cost. Click: summary popover (key figures, running total, cost per model, where, when). Right-click: full analysis, refresh, launch at login, quit.
 
-**Analysis window** (`usageclaude://analyse`), four tabs `⌘1` to `⌘4`:
+**Analysis window** (`usageclaude://analyse`), six tabs `⌘1` to `⌘6`:
 
 | Tab | Charts |
 |---|---|
 | Overview | running total and projection, model mix, cost per model, 26-week calendar, hour × weekday heatmap, context per call |
+| Forecast | projected end of period with an 80% range, 7-day backtest, 5 h and 7 d quotas projected to their reset |
 | Sessions | calls × cost scatter, cost per call (median and p90), most expensive sessions |
 | Cache & tokens | cost per token type, net cache savings, cache hit rate |
-| Projects | cost per project and model, main thread vs subagents, project → model → token type flow |
+| Projects | cost per project and model, main thread vs subagents, project → model → token type flow; “Show all N projects” expands the full list |
+| Quota | % of the weekly limit, from 0 to 100% and back to zero at each reset; table of every project, week by week |
 
+- **Quota %**: Anthropic only publishes the current percentage. The app keeps every reading and splits the rise between two readings in proportion to cost. Without a reading, the share is estimated from the weeks that have one, and marked “≈” or dashed.
 - **Hover**: every chart has a tooltip, and a vertical rule follows the same instant across time charts.
 - **Cross-filter**: click a project, model or day to filter every chart; `Esc` clears.
 - **Click a session**: copies `claude --resume <id>`.
@@ -196,7 +202,7 @@ The menu bar item shows today's cost. Click: summary popover (key figures, runni
 
 **How it counts**: incremental scan of `~/.claude/projects/**/*.jsonl` at launch and every 5 min (only new bytes are read), aggregated per hour × session × model in SQLite. Cost is the API-equivalent at Anthropic rates (long Haiku tier, cache writes 5 min ×1.25 / 1 h ×2, fast mode ×2), deduplicated on `message.id + requestId` like [ccusage](https://github.com/ryoppippi/ccusage); daily totals match it within 0.15%. A model without a known price is flagged, never counted as $0. Aggregates survive Claude Code's transcript cleanup.
 
-**5 h / 7 d quota**: read from the cache Claude Code keeps up to date in `~/.claude.json` (CLI and editor extensions alike), nothing to hook up. Optionally, the assistant's “Turn On” button also hooks a small script into it (`usage-claude-statusline.sh`, sh and `plutil` only) that writes `~/.claude/state/rate-limits.json` and then relays your current status line, which stays displayed. `settings.json` is backed up first (`settings.json.usage-claude.bak`) and “Remove” restores the original status line exactly. If your status line already writes that file, Usage Claude reads it and touches nothing. The most recent of the two sources wins.
+**5 h / 7 d quota**: read from the cache Claude Code keeps up to date in `~/.claude.json` (CLI and editor extensions alike), nothing to hook up. ↻ (or ⌘R) asks the CLI for a new reading with `claude -p "/usage"`, which uses no tokens; the automatic scan does the same once the reading is over an hour old. Optionally, the assistant's “Turn On” button also hooks a small script into it (`usage-claude-statusline.sh`, sh and `plutil` only) that writes `~/.claude/state/rate-limits.json` and then relays your current status line, which stays displayed. `settings.json` is backed up first (`settings.json.usage-claude.bak`) and “Remove” restores the original status line exactly. If your status line already writes that file, Usage Claude reads it and touches nothing. Claude Desktop's readings (`plan-usage-history.json`) are read too, for the same organization. The most recent reading wins; after an hour, its age is shown instead of the reset time.
 
 **Exclude projects** from the analysis (substrings of the project folder):
 
@@ -259,7 +265,7 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 "$U" --usage [days] [--human]    # scan, then cost and tokens per day (comparable to ccusage)
 "$U" --demo-widget small|medium|large|xl --period day|week|month|quarter|half --at x,y [--light]
 "$U" --demo-popover --period … [--project p] --at x,y [--light]   # menu bar popover
-"$U" --demo-analysis overview|sessions|cache|projects --period … [--project p] --at x,y
+"$U" --demo-analysis overview|forecast|sessions|cache|projects|quota --period … [--project p] [--all-projects] --at x,y
 "$U" --setup check               # state: location=… transcripts=… quota=absent|existing|ours cache=true|false widgets=…
 "$U" --setup quota-on|quota-off|move   # writes to Claude Code's config: CLAUDE_CONFIG_DIR=<dir> to try it
 "$U" --demo-setup move|start|empty|done --at x,y
@@ -270,7 +276,7 @@ U="/Applications/Usage Claude.app/Contents/MacOS/Usage Claude"
 ### Privacy
 
 - Everything stays on your Mac: `brief.sqlite` and `usage.sqlite` (SQLite WAL) in `~/Library/Group Containers/<App Group>/`.
-- Usage Claude only reads transcripts. The only thing leaving the machine is Brief's call to the `claude` CLI: no tools, no MCP, no settings, no session persistence, run from an empty folder so no project `CLAUDE.md` is loaded.
+- Usage Claude only reads transcripts. The only things leaving the machine are calls to the `claude` CLI: Brief's requests and, for Usage Claude, the `/usage` command that fetches the quota. All run with no tools, no MCP, no settings and no session persistence, from a neutral folder so no project `CLAUDE.md` is loaded.
 - The assistant downloads Claude Code's official installer from `claude.ai` only when the CLI is missing.
 - Usage Claude writes to Claude Code's config (`settings.json`, status line) only on a “Turn On” click, and the script it adds only writes a local file.
 - No server, no telemetry, no analytics.

@@ -1,5 +1,16 @@
 # Changelog
 
+## Usage Claude 1.6.0 · Quota par projet, Opus 5.6 · 2026-12-25
+
+- **Onglet « Quota » (⌘6)** : la part de la limite hebdomadaire monte vers 100 % et retombe à zéro à chaque reset, par modèle. En dessous, tous les projets, même minimes, semaine par semaine (12 au plus), triables par colonne.
+- **% du quota hebdomadaire** par projet (tableau, infobulles, popover) et par session. Il vient des relevés réels : la hausse entre deux relevés est répartie au prorata du coût. Sans relevé, c'est une estimation marquée « ≈ » ou en pointillé.
+- **Onglet Projets** : « Voir les N projets » déplie la treemap et le tableau au-delà des cinq premiers.
+- Chaque relevé de quota est désormais conservé, et ceux de Claude Desktop sont importés. Les projets exclus de l'analyse restent comptés dans le quota, sur une ligne à part.
+- **Tarifs d'Opus 5.6 et de Sonnet 5.6** (identiques aux 5.5). Sans eux, leurs appels étaient comptés à 0 $ et le coût du jour restait figé.
+- Les appels déjà scannés sans tarif sont tarifés en place au scan suivant, sans re-scan complet : l'historique des transcripts purgés par Claude Code est conservé.
+- **Quota en direct** : ↻, ⌘R et « Rafraîchir maintenant » demandent un relevé neuf à Claude Code (`claude -p "/usage"`, environ 3 s, aucun token consommé). Le scan automatique le fait aussi quand le relevé a plus d'une heure, au plus une fois par heure. L'app ne lit aucun identifiant, et un échec s'affiche sans bloquer le calcul des coûts.
+- **Quota 5 h / 7 j** : les relevés de Claude Desktop sont lus aussi, car Claude Code peut laisser son cache figé plusieurs jours. Un relevé de plus d'une heure affiche son âge à la place de l'heure de reset, et une fenêtre forcément terminée disparaît.
+
 ## Brief 1.4.0 · Usage Claude 1.5.1 · Plus de bleu · 2026-12-13
 
 - **Brief passe à l'encre neutre** (blanc en sombre, noir en clair) : filtre actif de la bibliothèque, étincelles, pastilles de projet, blocs « Critères » et « À trancher », boutons « Copier », « Réparer… » et « Enregistrer ». Il ne reste aucun #64d2ff.
