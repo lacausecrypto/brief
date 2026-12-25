@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: Fenêtre Analyse
 
-/// Fenêtre de verre redimensionnable : quatre onglets, survol synchronisé, filtre croisé.
+/// Fenêtre de verre redimensionnable : six onglets, survol synchronisé, filtre croisé.
 @MainActor
 final class AnalysisWindowController: NSObject, NSWindowDelegate {
     let window: NSWindow
@@ -83,7 +83,7 @@ struct AnalysisView: View {
             .padding(.leading, 64) // boutons de la fenêtre
             HStack(spacing: 6) {
                 Segmented(options: AnalysisTab.allCases, label: \.label, selection: $model.tab, size: 12)
-                Text(verbatim: "⌘1 – ⌘5").font(.system(size: 10)).foregroundStyle(.tertiary)
+                Text(verbatim: "⌘1 – ⌘\(AnalysisTab.allCases.count)").font(.system(size: 10)).foregroundStyle(.tertiary)
                 Spacer()
                 if let r = model.report {
                     QuotaInline(report: r)
@@ -120,6 +120,7 @@ struct AnalysisView: View {
         case .sessions: sessions(r, h)
         case .cache: cache(r, h)
         case .projects: projects(r, h)
+        case .quota: quota(r, h)
         }
     }
 
@@ -341,8 +342,8 @@ struct AnalysisView: View {
     private func projects(_ r: UsageReport, _ h: [CGFloat]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             row(["treemap", "mainsub"]) {
-                module("treemap", "Où", String(localized: "\(Fmt.projects(r.projects.count)) · aire = coût · bandes = modèles · clic : filtrer"), height: h[0]) {
-                    ProjectTreemap(report: r, onSelectProject: model.selectProject)
+                module("treemap", "Où", String(localized: "\(Fmt.projects(r.allProjects.count)) · aire = coût · bandes = modèles · clic : filtrer"), height: h[0]) {
+                    ProjectTreemap(report: r, all: model.showsAllProjects, onSelectProject: model.selectProject)
                 }
                 module("mainsub", "Thread principal vs subagents", String(localized: "même échelle de part et d'autre"), height: h[0]) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -353,13 +354,48 @@ struct AnalysisView: View {
                 .frame(width: 400)
             }
             VStack(alignment: .leading, spacing: 6) {
-                ModuleTitle(text: "Projets en chiffres", trailing: String(localized: "clic : filtrer"))
-                ProjectTable(report: r, onSelectProject: model.selectProject)
+                HStack(spacing: 8) {
+                    ModuleTitle(text: "Projets en chiffres", trailing: String(localized: "clic : filtrer"))
+                    if r.allProjects.count > r.projects.count {
+                        Button { withAnimation(Theme.spring) { model.showsAllProjects.toggle() } } label: {
+                            Text(model.showsAllProjects ? "Réduire" : "Voir les \(r.allProjects.count) projets")
+                                .font(.system(size: 10, weight: .medium))
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(UsagePalette.ink.opacity(0.1), in: .capsule)
+                                .contentShape(.capsule)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                ProjectTable(report: r, all: model.showsAllProjects, onSelectProject: model.selectProject)
             }
             .usageModule()
             module("flow", "Pourquoi ça coûte", String(localized: "projet → modèle → tokens · survol : chemin · clic : filtrer"), height: h[1]) {
                 FlowView(report: r, interactive: true, onSelectProject: model.selectProject, onSelectModel: model.selectModel)
             }
+        }
+    }
+
+    @ViewBuilder private func quota(_ r: UsageReport, _ h: [CGFloat]) -> some View {
+        if let w = r.weekly {
+            VStack(alignment: .leading, spacing: 8) {
+                module("quota-weeks", "Quota hebdomadaire", WeeklyQuotaChart.caption(w), height: h[0]) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        WeeklyQuotaChart(usage: w, period: r.period, now: r.now, hover: hover("quota-weeks"))
+                        ModelLegend(report: r, onSelect: model.selectModel)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    ModuleTitle(text: "Quota par projet et par semaine",
+                                trailing: String(localized: "\(Fmt.projects(w.projects.count)) · clic : filtrer, en-tête : trier"))
+                    QuotaMatrix(usage: w, selected: model.filter.project, onSelectProject: model.selectProject)
+                }
+                .usageModule()
+            }
+        } else {
+            Text("Aucun relevé du quota hebdomadaire. ↻ dans la barre des menus en demande un à Claude Code.")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 240)
         }
     }
 }
@@ -373,6 +409,7 @@ private extension AnalysisTab {
         case .sessions: [210, 140, 96]
         case .cache: [150, 130]
         case .projects: [160, 200]
+        case .quota: [230]
         }
     }
 
@@ -384,10 +421,12 @@ private extension AnalysisTab {
         case .sessions: 3
         case .cache: 2
         case .projects: 2
+        case .quota: 1
         }
         let blocks: CGFloat = switch self {
         case .sessions: 180 + 8
         case .projects: 165 + 8
+        case .quota: 260 + 8 // le haut du tableau reste visible sous le graphe
         default: 0
         }
         return modules * 33 + (modules - 1) * 8 + blocks + 8
@@ -488,7 +527,7 @@ struct PopoverSummary: View {
                     }
                     .zIndex(model.activeChart == "p-models" ? 1 : 0)
                     HStack(alignment: .top, spacing: 8) {
-                        block("p-where", "Où", Fmt.projects(r.projects.count), height: 96) {
+                        block("p-where", "Où", Fmt.projects(r.allProjects.count), height: 96) {
                             ProjectBars(report: r, limit: 5, interactive: true, onSelectProject: model.selectProject)
                         }
                         block("p-when", "Quand", String(localized: "7 j"), height: 96) { HeatmapView(report: r, interactive: true) }
@@ -537,7 +576,7 @@ struct PopoverSummary: View {
                 Image(systemName: "chart.xyaxis.line")
                 Text("Analyse complète")
                 Spacer()
-                Text("prévision, sessions, cache, projets").foregroundStyle(.secondary)
+                Text("prévision, sessions, cache, projets, quota").foregroundStyle(.secondary)
                 Text(verbatim: "⌘↩").foregroundStyle(.tertiary)
             }
             .font(.system(size: 11.5, weight: .medium))
@@ -630,6 +669,7 @@ private struct SessionRow: View {
                         Text("\(Fmt.money(session.costPerCall)) / appel")
                         Text("pic \(Fmt.tokens(session.peakContext))")
                         Text(Fmt.duration(session.duration))
+                        if session.quota > 0 { Text("\(Fmt.finePercent(session.quota)) du quota hebdo") }
                         if !session.human { Text("auto") }
                     }
                     .font(.system(size: 9.5)).foregroundStyle(.secondary)

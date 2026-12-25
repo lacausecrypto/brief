@@ -131,6 +131,16 @@
         }
       }
     },
+    "%@ du quota hebdo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of weekly quota"
+          }
+        }
+      }
+    },
     "%@ dépensés sur %@, depuis le %@" : {
       "localizations" : {
         "en" : {
@@ -153,6 +163,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ detects the widget as soon as it's placed."
+          }
+        }
+      }
+    },
+    "%@ hebdo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wk"
           }
         }
       }
@@ -281,6 +301,16 @@
         }
       }
     },
+    "%@ · clic : filtrer, en-tête : trier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · click: filter, header: sort"
+          }
+        }
+      }
+    },
     "%@ · ctx moyen %@" : {
       "localizations" : {
         "en" : {
@@ -319,6 +349,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ → ≈ %2$@ au reset (%3$@)"
+          }
+        }
+      }
+    },
+    "%@%@ cette semaine, reset %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@ this week, resets %3$@"
           }
         }
       }
@@ -614,6 +654,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "(no prompt)"
+          }
+        }
+      }
+    },
+    "1 %% ≈ %@ à %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1%% ≈ %1$@ to %2$@"
           }
         }
       }
@@ -976,6 +1026,16 @@
         }
       }
     },
+    "Aucun relevé du quota hebdomadaire. ↻ dans la barre des menus en demande un à Claude Code." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No weekly quota reading yet. ↻ in the menu bar asks Claude Code for one."
+          }
+        }
+      }
+    },
     "Aucun résultat." : {
       "localizations" : {
         "en" : {
@@ -1263,6 +1323,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code"
+          }
+        }
+      }
+    },
+    "Claude Code n'a pas rendu de relevé à jour (abonnement déconnecté ou hors ligne)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code didn't return an up-to-date reading (subscription signed out or offline)."
           }
         }
       }
@@ -1910,6 +1980,26 @@
         }
       }
     },
+    "Exclus de l'analyse par le réglage usage.excludedProjects, mais décomptés du quota." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded from the analysis by the usage.excludedProjects setting, but still counted in the quota."
+          }
+        }
+      }
+    },
+    "Exclus ou filtrés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded or filtered"
+          }
+        }
+      }
+    },
     "Facultatif" : {
       "localizations" : {
         "en" : {
@@ -2046,6 +2136,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code history found: everything is read on this Mac, nothing is sent."
+          }
+        }
+      }
+    },
+    "Hors de ce tableau" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in this table"
           }
         }
       }
@@ -2964,6 +3064,16 @@
         }
       }
     },
+    "Projets exclus" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded projects"
+          }
+        }
+      }
+    },
     "Prompt introuvable" : {
       "localizations" : {
         "en" : {
@@ -3174,6 +3284,46 @@
         }
       }
     },
+    "Quota : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quota: %@"
+          }
+        }
+      }
+    },
+    "Quota hebdo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly quota"
+          }
+        }
+      }
+    },
+    "Quota hebdomadaire" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly quota"
+          }
+        }
+      }
+    },
+    "Quota par projet et par semaine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quota by project and week"
+          }
+        }
+      }
+    },
     "Quota projeté : le quota compte tout l'usage, passez en « Tout » sans filtre." : {
       "localizations" : {
         "en" : {
@@ -3324,12 +3474,12 @@
         }
       }
     },
-    "Rescanner les transcripts et recalculer (⌘R)" : {
+    "Rescanner les transcripts, relever le quota et recalculer (⌘R)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rescan transcripts and recompute (⌘R)"
+            "value" : "Rescan transcripts, fetch the quota and recompute (⌘R)"
           }
         }
       }
@@ -3456,6 +3606,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recent"
+          }
+        }
+      }
+    },
+    "Réduire" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show less"
           }
         }
       }
@@ -3630,12 +3790,32 @@
         }
       }
     },
+    "Semaine : %@%@ · reset %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week: %1$@%2$@ · resets %3$@"
+          }
+        }
+      }
+    },
     "Semaine du %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Week of %@"
+          }
+        }
+      }
+    },
+    "Semaine du %@ au %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week from %1$@ to %2$@"
           }
         }
       }
@@ -3948,6 +4128,16 @@
         }
       }
     },
+    "Tout l'usage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All usage"
+          }
+        }
+      }
+    },
     "Tout ou sessions humaines" : {
       "localizations" : {
         "en" : {
@@ -4068,6 +4258,16 @@
         }
       }
     },
+    "Usage sans transcript sur ce Mac (claude.ai, autre machine), ou hors du périmètre et du modèle choisis." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage without a transcript on this Mac (claude.ai, another machine), or outside the selected scope and model."
+          }
+        }
+      }
+    },
     "Valider" : {
       "localizations" : {
         "en" : {
@@ -4084,6 +4284,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version too old. Brief is updating it."
+          }
+        }
+      }
+    },
+    "Voir les %lld projets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all %lld projects"
           }
         }
       }
@@ -4502,6 +4712,16 @@
         }
       }
     },
+    "il y a %lld j" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld d ago"
+          }
+        }
+      }
+    },
     "il y a %lld min" : {
       "localizations" : {
         "en" : {
@@ -4755,6 +4975,16 @@
         }
       }
     },
+    "points : relevés · pointillé : estimé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dots: readings · dashed: estimated"
+          }
+        }
+      }
+    },
     "projet → modèle → tokens" : {
       "localizations" : {
         "en" : {
@@ -4775,12 +5005,12 @@
         }
       }
     },
-    "prévision, sessions, cache, projets" : {
+    "prévision, sessions, cache, projets, quota" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "forecast, sessions, cache, projects"
+            "value" : "forecast, sessions, cache, projects, quota"
           }
         }
       }

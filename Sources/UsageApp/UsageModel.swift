@@ -6,7 +6,7 @@ import UserNotifications
 import WidgetKit
 
 enum AnalysisTab: CaseIterable, Sendable {
-    case overview, forecast, sessions, cache, projects
+    case overview, forecast, sessions, cache, projects, quota
 
     var label: String {
         switch self {
@@ -15,6 +15,7 @@ enum AnalysisTab: CaseIterable, Sendable {
         case .sessions: String(localized: "Sessions")
         case .cache: String(localized: "Cache et tokens")
         case .projects: String(localized: "Projets")
+        case .quota: String(localized: "Quota")
         }
     }
 }
@@ -54,6 +55,8 @@ final class UsageModel {
     /// Date survolée, partagée par tous les graphes temporels ; l'infobulle ne s'affiche que dans `activeChart`.
     var hoverDate: Date?
     var activeChart: String?
+    /// Onglet Projets : tous les projets, même minimes.
+    var showsAllProjects = false
     var period: UsagePeriod = UsageSettings.period { didSet { settingsChanged(oldValue != period) } }
     var scope: UsageScope = UsageSettings.scope { didSet { settingsChanged(oldValue != scope) } }
     var toast: String?
@@ -64,6 +67,8 @@ final class UsageModel {
     @ObservationIgnored var onOpenAnalysis: () -> Void = {}
     @ObservationIgnored var onAlertLevel: (UsageQuota.Gauge.Level) -> Void = { _ in }
     @ObservationIgnored private var store: UsageStore?
+    @ObservationIgnored private var cli: ClaudeCLI?
+    @ObservationIgnored private var quotaAttempt: Date?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 
     func refresh() {
@@ -90,7 +95,8 @@ final class UsageModel {
 
     /// Scan incrémental hors du thread principal, puis rafraîchit la vue et, sauf pour la surveillance
     /// de la fenêtre Analyse (toutes les 10 s au plus), le widget.
-    func scan(widget: Bool = true) async {
+    /// `quota` : demander aussi un relevé neuf à Claude Code (3 s environ), une fois les coûts affichés.
+    func scan(widget: Bool = true, quota: QuotaRefresh.Policy = .never) async {
         guard !scanning else { return }
         scanning = true
         defer { scanning = false }
@@ -101,8 +107,29 @@ final class UsageModel {
             }.value
             refresh()
             evaluateAlerts()
-            if widget { WidgetCenter.shared.reloadTimelines(ofKind: UsageSettings.widgetKind) }
-        } catch { flash(String(localized: "Scan : \(error.localizedDescription)")) }
+        } catch { return flash(String(localized: "Scan : \(error.localizedDescription)")) }
+        // La démo ne lance pas le CLI.
+        if persists, QuotaRefresh.isDue(quota, capturedAt: report?.quota?.capturedAt, lastAttempt: quotaAttempt) {
+            await refreshQuota()
+        }
+        if widget { WidgetCenter.shared.reloadTimelines(ofKind: UsageSettings.widgetKind) }
+    }
+
+    private func refreshQuota() async {
+        quotaAttempt = .now
+        do {
+            if cli == nil { cli = await ClaudeCLI.locate() }
+            guard let cli else { throw QuotaRefresh.Failure.cliNotFound }
+            try await QuotaRefresh.run(cli)
+            try await Task.detached(priority: .utility) {
+                try UsageScanner.updateQuota(store: UsageStore.openDefault())
+            }.value
+            refresh()
+            evaluateAlerts()
+        } catch {
+            cli = nil // déplacé ou réinstallé entre-temps : le prochain essai le cherche à nouveau
+            flash(String(localized: "Quota : \(error.localizedDescription)"))
+        }
     }
 
     private func computeForecast(_ r: UsageReport) {

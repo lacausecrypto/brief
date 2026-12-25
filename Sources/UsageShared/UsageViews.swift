@@ -149,6 +149,18 @@ enum Fmt {
         x.formatted(.percent.precision(.fractionLength(0)))
     }
 
+    /// Petites parts lisibles : « 23 % », « 7,3 % », « < 0,1 % », « – » à zéro.
+    static func finePercent(_ x: Double) -> String {
+        if x <= 0 { return "–" }
+        if x < 0.0005 { return "< " + 0.001.formatted(.percent.precision(.fractionLength(1))) }
+        return x.formatted(.percent.precision(.fractionLength(x >= 0.0995 ? 0 : 1)))
+    }
+
+    /// Part du quota hebdomadaire d'un projet, pour une infobulle ; rien sans relevé.
+    static func quotaLine(_ x: Double) -> [String] {
+        x > 0 ? [String(localized: "\(finePercent(x)) du quota hebdo")] : []
+    }
+
     /// Variation vers la période précédente : flèche + pourcentage (jamais la couleur seule).
     static func delta(_ now: Double, _ before: Double?) -> String {
         guard let before else { return String(localized: "historique court") }
@@ -160,8 +172,14 @@ enum Fmt {
 
     static func age(_ date: Date?, now: Date) -> String {
         guard let date else { return String(localized: "jamais scanné") }
-        let m = Int(now.timeIntervalSince(date) / 60)
-        return m < 1 ? String(localized: "à l'instant") : m < 60 ? String(localized: "il y a \(m) min") : String(localized: "il y a \(m / 60) h")
+        return age(now.timeIntervalSince(date))
+    }
+
+    static func age(_ seconds: TimeInterval) -> String {
+        let m = Int(seconds / 60)
+        if m < 1 { return String(localized: "à l'instant") }
+        if m < 60 { return String(localized: "il y a \(m) min") }
+        return m < 48 * 60 ? String(localized: "il y a \(m / 60) h") : String(localized: "il y a \(m / 1440) j")
     }
 
     /// Jours de la semaine du lundi au dimanche (ordre des tableaux du rapport), dans la langue de l'app.
@@ -527,6 +545,9 @@ struct ProjectBars: View {
                             HStack {
                                 Text(p.name).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 4)
+                                if interactive, p.quota > 0 {
+                                    Text("\(Fmt.finePercent(p.quota)) hebdo").foregroundStyle(.tertiary).monospacedDigit()
+                                }
                                 Text(Fmt.money(p.cost)).foregroundStyle(.secondary).monospacedDigit()
                             }
                             .font(.system(size: 9.5))
@@ -572,6 +593,7 @@ struct ProjectBars: View {
                 .init(color: UsagePalette.color(m, scheme), label: m, value: Fmt.money(p.costByModel[m] ?? 0))
             },
             footer: [String(localized: "\(Fmt.sessions(p.sessions)) · \(Fmt.calls(p.mainCalls + p.subCalls)) · \(Fmt.percent(p.cost > 0 ? p.subCost / p.cost : 0)) subagents")]
+                + Fmt.quotaLine(p.quota)
                 + (p.name == UsageStore.otherProjects ? [] : [String(localized: "Clic : filtrer sur ce projet")]),
             width: 200
         )
@@ -851,7 +873,9 @@ struct QuotaRow: View {
             // Le pourcentage prend la couleur d'alerte : le niveau ne repose pas sur la barre seule.
             Text(verbatim: Fmt.percent(gauge.used)).fontWeight(.semibold).monospacedDigit().fixedSize()
                 .foregroundStyle(gauge.level == .normal ? AnyShapeStyle(.primary) : AnyShapeStyle(gauge.color))
-            if reset != .none, let r = gauge.reset(short: reset == .short) {
+            if gauge.isStale {
+                Text(verbatim: Fmt.age(gauge.age)).foregroundStyle(.tertiary).fixedSize()
+            } else if reset != .none, let r = gauge.reset(short: reset == .short) {
                 Text(verbatim: r).foregroundStyle(.tertiary).fixedSize()
             }
         }

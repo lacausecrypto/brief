@@ -701,13 +701,15 @@ struct VolumePriceView: View {
 /// Aire = coût du projet ; chaque tuile est découpée par famille de modèle. Clic : filtrer sur le projet.
 struct ProjectTreemap: View {
     let report: UsageReport
+    /// Tous les projets au lieu des 5 premiers et « autres ».
+    var all = false
     var onSelectProject: ((String) -> Void)?
     @State private var hoverPoint: CGPoint?
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         GeometryReader { geo in
-            let projects = report.projects.filter { $0.cost > 0 }
+            let projects = all ? report.allProjects : report.projects.filter { $0.cost > 0 }
             let rects = Treemap.squarify(projects.map(\.cost), in: CGRect(origin: .zero, size: geo.size))
             let hovered = hoverPoint.flatMap { p in zip(projects, rects).first { $0.1.contains(p) }?.0 }
             let total = max(report.cost, 0.0001)
@@ -735,7 +737,7 @@ struct ProjectTreemap: View {
                         if hovered?.name == p.name { ctx.stroke(shape, with: .color(.primary.opacity(0.8)), lineWidth: 1) }
                         guard tile.width > 44, tile.height > 16 else { continue }
                         let name = Text(p.name).font(.system(size: 10, weight: .semibold)).foregroundStyle(.primary.opacity(lit ? 1 : 0.4))
-                        let amount = Text(verbatim: "\(Fmt.money(p.cost)) · \(Fmt.percent(p.cost / total))").font(.system(size: 9)).monospacedDigit()
+                        let amount = Text(verbatim: Fmt.money(p.cost) + (tile.width > 84 ? " · \(Fmt.percent(p.cost / total))" : "")).font(.system(size: 9)).monospacedDigit()
                             .foregroundStyle(.primary.opacity(lit ? 0.7 : 0.3))
                         if tile.height > 30 {
                             let text = CGRect(x: tile.minX + 6, y: tile.minY + 4, width: tile.width - 12, height: 13)
@@ -768,7 +770,7 @@ struct ProjectTreemap: View {
             rows: UsagePalette.sorted(Array(p.costByModel.keys)).filter { (p.costByModel[$0] ?? 0) > 0.005 }.map { m in
                 .init(color: UsagePalette.color(m, scheme), label: m, value: Fmt.money(p.costByModel[m] ?? 0))
             },
-            footer: [String(localized: "\(Fmt.sessions(p.sessions)) · \(Fmt.calls(p.mainCalls + p.subCalls))")]
+            footer: [String(localized: "\(Fmt.sessions(p.sessions)) · \(Fmt.calls(p.mainCalls + p.subCalls))")] + Fmt.quotaLine(p.quota)
                 + (p.name == UsageStore.otherProjects ? [] : [String(localized: "Clic : filtrer sur ce projet")]),
             width: 200
         )
@@ -780,26 +782,29 @@ struct ProjectTreemap: View {
 /// Les projets en chiffres : coût, part, sessions, coût par session et par appel, part des subagents, modèle dominant.
 struct ProjectTable: View {
     let report: UsageReport
+    var all = false
     var onSelectProject: ((String) -> Void)?
     @State private var hovered: String?
     @Environment(\.colorScheme) private var scheme
 
-    private let widths: [CGFloat] = [64, 104, 56, 72, 64, 62, 62, 76]
+    private let widths: [CGFloat] = [64, 104, 70, 56, 72, 64, 62, 62, 76]
 
     var body: some View {
         let total = max(report.cost, 0.0001)
-        let peak = max(report.projects.map(\.cost).max() ?? 0, 0.0001)
+        let projects = all ? report.allProjects : report.projects
+        let peak = max(projects.map(\.cost).max() ?? 0, 0.0001)
         VStack(spacing: 0) {
-            row(Text("Projet"), [Text("Coût"), Text("Part"), Text("Sessions"), Text("$ / session"), Text("Appels"),
+            row(Text("Projet"), [Text("Coût"), Text("Part"), Text("Quota hebdo"), Text("Sessions"), Text("$ / session"), Text("Appels"),
                                  Text("$ / appel"), Text("Subagents"), Text("Modèle")])
                 .font(.system(size: 8.5, weight: .semibold)).foregroundStyle(.tertiary).textCase(.uppercase)
                 .padding(.bottom, 3)
-            ForEach(report.projects) { p in
+            ForEach(projects) { p in
                 let calls = p.mainCalls + p.subCalls
                 let top = p.costByModel.max { $0.value < $1.value }?.key ?? UsageStore.otherModels
                 row(Text(p.name).fontWeight(.medium), [
                     Text(Fmt.money(p.cost)).fontWeight(.semibold),
-                    Text(Fmt.percent(p.cost / total)),
+                    Text(Fmt.finePercent(p.cost / total)),
+                    Text(Fmt.finePercent(p.quota)),
                     Text(verbatim: "\(p.sessions)"),
                     Text(Fmt.money(p.sessions > 0 ? p.cost / Double(p.sessions) : 0)),
                     Text(calls.formatted()),

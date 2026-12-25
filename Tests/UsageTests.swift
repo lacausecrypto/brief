@@ -31,6 +31,7 @@ final class UsagePricingTests: XCTestCase {
         XCTAssertEqual(UsageScanner.parseTimestamp("2026-12-10T09:20:09.432Z")?.timeIntervalSince1970, 1_796_894_409)
         XCTAssertNil(UsageScanner.parseTimestamp("pas une date"))
         XCTAssertEqual(UsageStore.family("claude-opus-5-5"), "Opus")
+        XCTAssertEqual(UsageStore.family("claude-opus-5-6"), "Opus")
         XCTAssertEqual(UsageStore.family("claude-mythos-5-2"), "Fable")
         XCTAssertEqual(UsageStore.family("gpt-x"), "Autres")
     }
@@ -86,6 +87,25 @@ final class UsageScannerTests: XCTestCase {
         XCTAssertEqual(rep.cost, 3 * 20.2 + 0.5, accuracy: 1e-6)
         XCTAssertEqual(rep.projects.first?.name, "atlas")
         XCTAssertEqual(rep.models, ["Opus", "Haiku"])
+    }
+
+    /// Modèle scanné avant d'avoir un tarif : la mise à jour le tarife sans re-scan, même si son transcript a été purgé.
+    func testRepricesRowsScannedBeforeTheirModelHadARate() throws {
+        try write("-Users-me-atlas/s1.jsonl", [user("idée"), assistant(id: "1", model: "claude-opus-5-6"),
+                                               assistant(id: "2", model: "claude-inconnu-9")])
+        try UsageScanner.scan(root: root, store: store, quotaSources: [])
+        let raw = try SQLiteConnection(path: root.appending(path: "usage.sqlite").path)
+        try raw.exec("UPDATE usage_hourly SET cost_in = 0, cost_cw = 0, cost_cr = 0, cost_out = 0, priced = 0")
+        try FileManager.default.removeItem(at: root.appending(path: "-Users-me-atlas/s1.jsonl"))
+
+        let now = Date(timeIntervalSince1970: 1_796_900_000)
+        for _ in 0..<2 {
+            try UsageScanner.scan(root: root, store: store, quotaSources: [])
+            let rep = try store.report(period: .month, scope: .all, now: now)
+            XCTAssertEqual(rep.cost, 20.2, accuracy: 1e-6)
+            XCTAssertEqual(rep.calls, 2)
+            XCTAssertEqual(rep.unpriced, ["claude-inconnu-9"], "un modèle toujours sans tarif reste signalé")
+        }
     }
 
     func testIncrementalAppendReadsOnlyNewBytesAndKeepsPartialLine() throws {
@@ -244,6 +264,39 @@ final class UsageScannerTests: XCTestCase {
         XCTAssertEqual(today.costPerCallP90, 20.7 / 2, accuracy: 1e-9)
     }
 
+    /// Le quota d'un projet : même total que le relevé, tous les projets listés, indépendant du filtre de projet.
+    func testWeeklyQuotaIsSharedBetweenProjects() throws {
+        try writeTwoProjects()
+        let now = Date(timeIntervalSince1970: 1_796_900_000) // 10/12, 10:53 UTC
+        let captured = now.addingTimeInterval(-60)
+        try store.recordQuota([UsageQuota(capturedAt: captured, fiveHour: nil, sevenDay: .init(usedPercentage: 50, resetsAt: nil)),
+                               UsageQuota(capturedAt: .distantPast, fiveHour: nil, sevenDay: .init(usedPercentage: 9, resetsAt: nil))])
+        XCTAssertEqual(try store.quotaReadings().count, 1, "un relevé sans date ne se place pas dans une semaine")
+        XCTAssertNil(try store.report(period: .week, scope: .all, now: now).weekly, "pas d'heure de reset connue")
+        try store.recordQuota([UsageQuota(capturedAt: captured, fiveHour: nil, sevenDay: .init(usedPercentage: 50, resetsAt: now.addingTimeInterval(3 * 86_400)))])
+
+        let rep = try store.report(period: .week, scope: .all, now: now)
+        let week = try XCTUnwrap(rep.weekly?.history.weeks.last)
+        XCTAssertEqual(week.used, 0.5, accuracy: 1e-3)
+        XCTAssertEqual(rep.allProjects.map(\.name), ["atlas", "notes"])
+        XCTAssertEqual(rep.allProjects.reduce(0) { $0 + $1.quota }, 0.5, accuracy: 1e-3)
+        XCTAssertEqual(rep.allProjects[0].quota / rep.allProjects[1].quota, 40.7 / 10, accuracy: 1e-6)
+        XCTAssertEqual(rep.allSessions.reduce(0) { $0 + $1.quota }, 0.5, accuracy: 1e-3)
+
+        let filtered = try store.report(period: .week, scope: .all, filter: UsageFilter(project: "notes"), now: now)
+        XCTAssertEqual(filtered.weekly?.projects.map(\.name), ["atlas", "notes"])
+        XCTAssertEqual(filtered.allProjects[0].quota, rep.allProjects[1].quota, accuracy: 1e-9)
+
+        store.excludedProjects = ["notes"]
+        let excluded = try store.report(period: .week, scope: .all, now: now)
+        XCTAssertEqual(excluded.weekly?.projects.map(\.name), ["atlas"])
+        XCTAssertEqual(excluded.allProjects[0].quota, rep.allProjects[0].quota, accuracy: 1e-9, "exclure un projet ne change pas la part des autres")
+        XCTAssertEqual(try XCTUnwrap(excluded.weekly?.excluded.weeks.last), rep.allProjects[1].quota, accuracy: 1e-9)
+
+        try store.reset()
+        XCTAssertEqual(try store.quotaReadings().count, 1, "les relevés survivent à un changement de tarifs")
+    }
+
     func testCrossFilterByProjectModelAndDay() throws {
         try writeTwoProjects()
         let now = Date(timeIntervalSince1970: 1_796_900_000)
@@ -314,6 +367,18 @@ final class UsageQuotaGaugeTests: XCTestCase {
         XCTAssertEqual(g[1].elapsed, 0, "reset plus loin que la fenêtre : rien d'écoulé, pas de valeur négative")
     }
 
+    func testStaleReadingCarriesItsAgeAndLapsesWithoutAResetTime() throws {
+        let q = UsageQuota(capturedAt: now.addingTimeInterval(-22 * 3600), fiveHour: .init(usedPercentage: 0, resetsAt: nil),
+                           sevenDay: .init(usedPercentage: 16, resetsAt: nil))
+        let g = q.gauges(now: now)
+        XCTAssertEqual(g.map(\.span), [.sevenDay], "relevé de 22 h : la fenêtre de 5 h est finie")
+        XCTAssertEqual(g[0].age, 22 * 3600, accuracy: 1e-6)
+        XCTAssertTrue(g[0].isStale)
+        XCTAssertEqual(q.gauges(now: now.addingTimeInterval(7 * 86_400)), [])
+        XCTAssertFalse(try XCTUnwrap(UsageQuota(capturedAt: now.addingTimeInterval(-60), fiveHour: nil, sevenDay: q.sevenDay)
+            .gauges(now: now).first).isStale)
+    }
+
     func testLevels() {
         func level(_ pct: Double) -> UsageQuota.Gauge.Level? {
             UsageQuota(capturedAt: now, fiveHour: .init(usedPercentage: pct, resetsAt: nil), sevenDay: nil).gauges(now: now).first?.level
@@ -365,6 +430,26 @@ final class UsageQuotaSourceTests: XCTestCase {
         XCTAssertNil(UsageScanner.readCachedUsage(dir.appending(path: "absent.json")))
     }
 
+    func testClaudeDesktopReadingWinsAndBorrowsTheResetOfTheSameWindow() throws {
+        let config = try write(".claude.json", claudeJSON(fetchedMs: 1_796_923_748_000)
+            .replacingOccurrences(of: #""numStartups": 12"#, with: #""oauthAccount": {"organizationUuid": "moi"}"#))
+        // Le 11/12 à 22:20 UTC : la fenêtre de 5 h du cache est finie, celle de 7 j (reset le 13) court toujours.
+        let history = try write("history.json", """
+            {"version": 2, "samples": [{"t": 1797027600000, "org": "moi", "u": {"fh": 4, "sd": 16}},
+              {"t": 1796800000000, "org": "moi", "u": {"fh": 1, "sd": 2}}, {"t": 1797030000000, "org": "autre", "u": {"fh": 9, "sd": 99}}]}
+            """)
+        let desktop = UsageScanner.QuotaSource.claudeDesktop(history: history, config: config)
+        let q = try XCTUnwrap(UsageScanner.latestQuota([.claudeCache(config), desktop]))
+        XCTAssertEqual(q.capturedAt.timeIntervalSince1970, 1_797_027_600, accuracy: 1e-3)
+        XCTAssertEqual(q.sevenDay?.usedPercentage, 16)
+        XCTAssertEqual(try XCTUnwrap(q.sevenDay?.resetsAt).timeIntervalSince1970, 1_797_174_000.408, accuracy: 1e-3)
+        XCTAssertNil(q.fiveHour?.resetsAt)
+
+        let noAccount = try write("sans-compte.json", #"{"numStartups": 1}"#)
+        XCTAssertNil(UsageScanner.readDesktopUsage(history, config: noAccount))
+        XCTAssertNil(UsageScanner.readDesktopUsage(dir.appending(path: "absent.json"), config: config))
+    }
+
     func testLatestSourceWins() throws {
         let cache = try write(".claude.json", claudeJSON(fetchedMs: 1_796_923_748_000))
         let newer = try write("rate-limits.json", #"{"ts": 1796925000, "five_hour": {"used_percentage": 40, "resets_at": 1796940600}}"#)
@@ -372,6 +457,174 @@ final class UsageQuotaSourceTests: XCTestCase {
         XCTAssertEqual(UsageScanner.latestQuota([.statusline(newer), .claudeCache(cache)])?.fiveHour?.usedPercentage, 40)
         XCTAssertEqual(UsageScanner.latestQuota([.statusline(older), .claudeCache(cache)])?.fiveHour?.usedPercentage, 2.7)
         XCTAssertNil(UsageScanner.latestQuota([.statusline(dir.appending(path: "rien.json"))]))
+    }
+}
+
+final class QuotaRefreshTests: XCTestCase {
+    private var dir: URL!
+    private var config: URL { dir.appending(path: ".claude.json") }
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appending(path: "refresh-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws { try FileManager.default.removeItem(at: dir) }
+
+    /// Faux `claude` : jamais le vrai dans un test.
+    private func fakeCLI(_ body: String) throws -> ClaudeCLI {
+        let url = dir.appending(path: "claude")
+        try ("#!/bin/sh\n" + body).write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return ClaudeCLI(executable: url, environment: ["PATH": SetupPaths.systemPath, "CONFIG": config.path])
+    }
+
+    private func cache(fetched: Date, sevenDay: Int) -> String {
+        #"{"cachedUsageUtilization": {"fetchedAtMs": \#(Int(fetched.timeIntervalSince1970 * 1000)), "utilization": {"seven_day": {"utilization": \#(sevenDay)}}}}"#
+    }
+
+    func testRunAsksUsageAndTheCacheHoldsTheNewReading() async throws {
+        try cache(fetched: .now.addingTimeInterval(-86_400), sevenDay: 8).write(to: config, atomically: true, encoding: .utf8)
+        let args = dir.appending(path: "args")
+        let cli = try fakeCLI("""
+            printf '%s\\n' "$@" > '\(args.path)'
+            printf '%s' '\(cache(fetched: .now, sevenDay: 20))' > "$CONFIG"
+            echo '{"is_error":false,"result":"ok"}'
+            """)
+        try await QuotaRefresh.run(cli, config: config)
+        XCTAssertEqual(UsageScanner.readCachedUsage(config)?.sevenDay?.usedPercentage, 20)
+        XCTAssertEqual(try String(contentsOf: args, encoding: .utf8), QuotaRefresh.arguments.joined(separator: "\n") + "\n")
+    }
+
+    /// Déconnecté, le vrai CLI sort en code 0 sans toucher au cache : l'ancien relevé ne doit pas passer pour neuf.
+    func testStaleReadingAfterASuccessfulExitIsAFailure() async throws {
+        try cache(fetched: .now.addingTimeInterval(-86_400), sevenDay: 8).write(to: config, atomically: true, encoding: .utf8)
+        let cli = try fakeCLI(#"echo '{"is_error":false,"result":"Total cost: $0.0000"}'"#)
+        await assertFailure(.noReading, cli)
+    }
+
+    func testCLIErrorIsReported() async throws {
+        await assertFailure(.cli("panne"), try fakeCLI(#"echo '{"is_error":true,"result":"panne"}'; exit 1"#))
+        await assertFailure(.cli("option inconnue"), try fakeCLI("echo 'option inconnue' >&2; exit 1"))
+    }
+
+    private func assertFailure(_ expected: QuotaRefresh.Failure, _ cli: ClaudeCLI, line: UInt = #line) async {
+        do {
+            try await QuotaRefresh.run(cli, config: config)
+            XCTFail("aurait dû échouer", line: line)
+        } catch { XCTAssertEqual(error as? QuotaRefresh.Failure, expected, line: line) }
+    }
+
+    func testAutomaticRefreshIsHourlyAndNeedsAReading() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func due(_ p: QuotaRefresh.Policy, age: TimeInterval?, attempt: TimeInterval? = nil) -> Bool {
+            QuotaRefresh.isDue(p, capturedAt: age.map { now.addingTimeInterval(-$0) }, lastAttempt: attempt.map { now.addingTimeInterval(-$0) }, now: now)
+        }
+        XCTAssertFalse(due(.never, age: 90_000))
+        XCTAssertTrue(due(.always, age: 0, attempt: 0))
+        XCTAssertTrue(due(.always, age: nil))
+        XCTAssertFalse(due(.whenStale, age: 3599))
+        XCTAssertTrue(due(.whenStale, age: 3600))
+        XCTAssertFalse(due(.whenStale, age: 90_000, attempt: 300))
+        XCTAssertTrue(due(.whenStale, age: 90_000, attempt: 3600))
+        XCTAssertFalse(due(.whenStale, age: nil))
+    }
+}
+
+final class QuotaHistoryTests: XCTestCase {
+    /// Reset un dimanche à 15 h UTC ; `now` tombe au milieu de la semaine suivante.
+    private let reset = Date(timeIntervalSince1970: 1_798_383_600)
+    private func at(_ hours: Double) -> Date { reset.addingTimeInterval((hours - 168) * 3600) }
+    private func hour(_ hours: Int) -> Int64 { Int64(reset.timeIntervalSince1970) / 3600 - 168 + Int64(hours) }
+    private func share(_ h: QuotaHistory, _ hourly: [Int64: Double], _ hours: Range<Int>) -> Double {
+        hours.reduce(0) { $0 + (h.perDollar[hour($1)] ?? 0) * (hourly[hour($1)] ?? 0) }
+    }
+
+    private func history(_ readings: [(Double, Double)], _ hourly: [Int64: Double], since: Double = 0, now: Double) throws -> QuotaHistory {
+        try XCTUnwrap(QuotaHistory(readings: readings.map { QuotaReading(date: at($0.0), used: $0.1) }, reset: reset,
+                                   hourly: hourly, since: at(since), now: at(now)))
+    }
+
+    func testRiseBetweenReadingsIsSplitByCost() throws {
+        let hourly = [hour(1): 30.0, hour(2): 10.0, hour(20): 5.0]
+        let h = try history([(10, 0.40), (30, 0.50)], hourly, now: 40)
+        XCTAssertEqual(h.weeks.count, 1)
+        XCTAssertEqual(share(h, hourly, 1..<2), 0.30, accuracy: 1e-9)
+        XCTAssertEqual(share(h, hourly, 2..<3), 0.10, accuracy: 1e-9)
+        XCTAssertEqual(share(h, hourly, 20..<21), 0.10, accuracy: 1e-9)
+        XCTAssertEqual(h.weeks[0].used, 0.50, accuracy: 1e-9)
+        XCTAssertFalse(h.weeks[0].isEstimated)
+    }
+
+    func testUsageDuringARoundedPlateauStillCounts() throws {
+        let hourly = [hour(1): 10.0, hour(5): 1.0, hour(9): 9.0]
+        let h = try history([(2, 0.10), (6, 0.10), (10, 0.20)], hourly, now: 11)
+        XCTAssertGreaterThan(share(h, hourly, 5..<6), 0)
+        XCTAssertEqual(share(h, hourly, 0..<11), 0.20, accuracy: 1e-9)
+    }
+
+    func testAfterTheLastReadingTheWeekRatioIsUsedAndCappedAtFull() throws {
+        var hourly = [hour(1): 40.0, hour(20): 10.0]
+        var h = try history([(10, 0.40)], hourly, now: 30)
+        XCTAssertEqual(h.weeks[0].used, 0.50, accuracy: 1e-9)
+        XCTAssertEqual(h.weeks[0].estimated, 0.10, accuracy: 1e-9)
+        hourly[hour(20)] = 500
+        h = try history([(10, 0.40)], hourly, now: 30)
+        XCTAssertEqual(h.weeks[0].used, 1, accuracy: 1e-9)
+        XCTAssertEqual(share(h, hourly, 0..<30), 1, accuracy: 1e-9)
+    }
+
+    func testWeekWithoutReadingIsEstimatedAndEachWeekRestartsAtZero() throws {
+        let hourly = [hour(-100): 20.0, hour(1): 40.0]
+        let h = try history([(10, 0.40)], hourly, since: -168, now: 12)
+        XCTAssertEqual(h.weeks.count, 2)
+        XCTAssertEqual(h.weeks[0].end, h.weeks[1].start)
+        XCTAssertEqual(h.weeks[0].used, 0.20, accuracy: 1e-9)
+        XCTAssertTrue(h.weeks[0].isEstimated)
+        let usage = QuotaUsage(history: h, total: h.perDollar.reduce(into: [:]) { $0[$1.key] = $1.value * hourly[$1.key]! })
+        let first = usage.cumulative(week: 0, step: 6, now: at(12)), second = usage.cumulative(week: 1, step: 6, now: at(12))
+        XCTAssertEqual(try XCTUnwrap(first.last).total, 0.20, accuracy: 1e-9)
+        XCTAssertEqual(second[0].total, 0)
+        XCTAssertEqual(try XCTUnwrap(second.last).total, 0.40, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(second.last).date, at(12))
+    }
+
+    func testDropBetweenReadingsIsAnEarlyResetButRoundingIsNot() throws {
+        let hourly = [hour(1): 10.0, hour(30): 10.0]
+        var h = try history([(10, 0.60), (40, 0.10)], hourly, now: 41)
+        XCTAssertEqual(h.weeks.count, 2)
+        XCTAssertEqual(h.weeks.map(\.used), [0.60, 0.10])
+        XCTAssertEqual(h.weeks[1].start, at(10))
+        h = try history([(10, 0.60), (40, 0.59)], hourly, now: 41)
+        XCTAssertEqual(h.weeks.count, 1)
+        XCTAssertEqual(h.weeks[0].used, 0.60, accuracy: 1e-9)
+    }
+
+    /// Un relevé au milieu d'une heure : la part d'avant et celle d'après se complètent.
+    func testReadingInsideAnHourKeepsTheTotal() throws {
+        let hourly = [hour(1): 20.0]
+        let h = try history([(1.5, 0.10), (3, 0.30)], hourly, now: 4)
+        XCTAssertEqual(share(h, hourly, 1..<2), 0.30, accuracy: 1e-9)
+    }
+
+    func testRiseWithoutTranscriptIsKeptApart() throws {
+        let hourly = [hour(20): 10.0]
+        let h = try history([(10, 0.05), (30, 0.15)], hourly, now: 31)
+        XCTAssertEqual(h.weeks[0].outside, [QuotaReading(date: at(10), used: 0.05)])
+        XCTAssertEqual(share(h, hourly, 0..<31), 0.10, accuracy: 1e-9)
+        XCTAssertEqual(h.weeks[0].used, 0.15, accuracy: 1e-9)
+    }
+
+    func testNothingWithoutReadingOrReset() {
+        XCTAssertNil(QuotaHistory(readings: [], reset: reset, hourly: [:], since: at(0), now: at(1)))
+        XCTAssertNil(QuotaHistory(readings: [QuotaReading(date: at(0), used: 0.1)], reset: nil, hourly: [:], since: at(0), now: at(1)))
+    }
+
+    func testFinePercent() {
+        XCTAssertEqual(Fmt.finePercent(0), "–")
+        XCTAssertTrue(Fmt.finePercent(0.0002).hasPrefix("< "))
+        XCTAssertEqual(Fmt.finePercent(0.2345), Fmt.percent(0.2345))
+        XCTAssertEqual(Fmt.finePercent(0.0731), 0.073.formatted(.percent.precision(.fractionLength(1))))
     }
 }
 

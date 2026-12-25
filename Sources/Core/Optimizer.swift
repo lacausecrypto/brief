@@ -216,11 +216,7 @@ enum SystemPrompt {
     }
 }
 
-/// Le CLI `claude`, résolu une fois (voir `ClaudeCLI.resolve` dans ClaudeSetup.swift).
-struct ClaudeCLI: Sendable {
-    let executable: URL
-    let environment: [String: String]
-
+extension ClaudeCLI {
     func arguments(system: String, model: BriefModel) -> [String] {
         [
             "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",

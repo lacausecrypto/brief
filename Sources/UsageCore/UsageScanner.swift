@@ -15,25 +15,46 @@ enum UsageScanner {
     static var quotaURL: URL { AppIdentity.claudeConfigDir.appending(path: "state/rate-limits.json") }
 
     /// D'où vient le quota 5 h / 7 j. Claude Code le met en cache dans sa config globale (CLI et extensions
-    /// d'éditeur) ; la statusline ne le reçoit que dans le CLI en terminal. Le plus récent des deux gagne.
+    /// d'éditeur) mais peut rester des jours sans le rafraîchir ; la statusline ne le reçoit que dans le CLI en
+    /// terminal ; Claude Desktop tient ses propres relevés. Le plus récent gagne.
     enum QuotaSource: Sendable {
         /// `state/rate-limits.json`, écrit par la statusline.
         case statusline(URL)
         /// `cachedUsageUtilization` de `.claude.json`, tenu à jour par Claude Code.
         case claudeCache(URL)
+        /// `plan-usage-history.json` de Claude Desktop, pour l'organisation connectée dans `.claude.json`.
+        case claudeDesktop(history: URL, config: URL)
 
-        static var defaults: [QuotaSource] { [.statusline(quotaURL), .claudeCache(AppIdentity.claudeGlobalConfig)] }
+        static var defaults: [QuotaSource] {
+            [.statusline(quotaURL), .claudeCache(AppIdentity.claudeGlobalConfig),
+             .claudeDesktop(history: AppIdentity.claudeDesktopUsage, config: AppIdentity.claudeGlobalConfig)]
+        }
+
+        /// Tous les relevés connus de la source : l'historique de Claude Desktop, sinon le dernier.
+        func readings() -> [UsageQuota] {
+            if case .claudeDesktop(let history, let config) = self { return desktopReadings(history, config: config) }
+            return read().map { [$0] } ?? []
+        }
 
         func read() -> UsageQuota? {
             switch self {
             case .statusline(let url): readQuota(url)
             case .claudeCache(let url): readCachedUsage(url)
+            case .claudeDesktop(let history, let config): readDesktopUsage(history, config: config)
             }
         }
     }
 
     static func latestQuota(_ sources: [QuotaSource]) -> UsageQuota? {
-        sources.compactMap { $0.read() }.max { $0.capturedAt < $1.capturedAt }
+        let readings = sources.compactMap { $0.read() }.sorted { $0.capturedAt > $1.capturedAt }
+        guard let latest = readings.first else { return nil }
+        return readings.dropFirst().reduce(latest) { $0.fillingResets(from: $1) }
+    }
+
+    static func updateQuota(store: UsageStore, sources: [QuotaSource] = QuotaSource.defaults) throws {
+        try store.recordQuota(sources.flatMap { $0.readings() })
+        guard let quota = latestQuota(sources) else { return }
+        try store.setMeta("quota", String(decoding: try JSONEncoder.usage.encode(quota), as: UTF8.self))
     }
 
     @discardableResult
@@ -44,6 +65,7 @@ enum UsageScanner {
             try store.reset()
             try store.setMeta("rules", rulesVersion)
         }
+        try store.repriceUnpriced()
         var stats = Stats()
         let known = try store.fileOffsets()
         let rootPath = root.standardizedFileURL.path
@@ -63,9 +85,7 @@ enum UsageScanner {
         }
         try store.classifySessions(isHuman)
         try store.setMeta("last_scan", String(now.timeIntervalSince1970))
-        if let quota = latestQuota(quotaSources) {
-            try store.setMeta("quota", String(decoding: try JSONEncoder.usage.encode(quota), as: UTF8.self))
-        }
+        try updateQuota(store: store, sources: quotaSources)
         stats.seconds = Date.now.timeIntervalSince(start)
         return stats
     }
@@ -243,5 +263,27 @@ enum UsageScanner {
         let quota = UsageQuota(capturedAt: Date(timeIntervalSince1970: fetched / 1000),
                                fiveHour: window("five_hour"), sevenDay: window("seven_day"))
         return quota.fiveHour == nil && quota.sevenDay == nil ? nil : quota
+    }
+
+    /// Relevés de Claude Desktop : `{samples: [{t (ms), org, u: {fh, sd}}]}`, sans heure de reset. Format interne
+    /// non documenté : une forme inattendue, ou aucun relevé de l'organisation connectée, ne donne rien.
+    static func readDesktopUsage(_ history: URL, config: URL) -> UsageQuota? {
+        desktopReadings(history, config: config).max { $0.capturedAt < $1.capturedAt }
+    }
+
+    static func desktopReadings(_ history: URL, config: URL) -> [UsageQuota] {
+        func object(_ url: URL) -> [String: Any]? {
+            (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        }
+        guard let org = (object(config)?["oauthAccount"] as? [String: Any])?["organizationUuid"] as? String,
+              let samples = object(history)?["samples"] as? [[String: Any]] else { return [] }
+        return samples.compactMap { s -> UsageQuota? in
+            guard s["org"] as? String == org, let t = (s["t"] as? NSNumber)?.doubleValue, let u = s["u"] as? [String: Any] else { return nil }
+            func window(_ key: String) -> UsageQuota.Window? {
+                (u[key] as? NSNumber).map { .init(usedPercentage: $0.doubleValue, resetsAt: nil) }
+            }
+            let quota = UsageQuota(capturedAt: Date(timeIntervalSince1970: t / 1000), fiveHour: window("fh"), sevenDay: window("sd"))
+            return quota.fiveHour == nil && quota.sevenDay == nil ? nil : quota
+        }
     }
 }

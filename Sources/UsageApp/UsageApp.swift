@@ -93,10 +93,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case "sessions": .sessions
             case "cache": .cache
             case "projects": .projects
+            case "quota": .quota
             default: .overview
             }
             if let p = value("--project") { model.filter.project = p }
             if let b = value("--budget") { model.monthlyBudget = Double(b) }
+            model.showsAllProjects = args.contains("--all-projects")
+            // Survol injecté pour les captures : `--hover <graphe>,<secondes depuis 1970>`.
+            if let h = value("--hover")?.split(separator: ","), h.count == 2, let t = Double(h[1]) {
+                model.activeChart = String(h[0])
+                model.hoverDate = Date(timeIntervalSince1970: t)
+            }
             if args.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
             // Temps d'ouverture (critère < 200 ms) : rapport + fenêtre + premier rendu complet, synchrones.
             let t0 = Date.now
@@ -138,10 +145,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.openAnalysis()
         }
 
-        // Scan au lancement puis toutes les 5 min ; chaque scan recharge le widget.
+        // Scan au lancement puis toutes les 5 min ; chaque scan recharge le widget, et relève le quota
+        // s'il date de plus d'une heure.
         Task { @MainActor in
             while !Task.isCancelled {
-                await self.model.scan()
+                await self.model.scan(quota: .whenStale)
                 try? await Task.sleep(for: .seconds(300))
             }
         }
@@ -238,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return i
     }
 
-    @objc private func rescan() { Task { await model.scan() } }
+    @objc private func rescan() { Task { await model.scan(quota: .always) } }
     @objc private func openAnalysisMenu() { openAnalysis() }
     @objc private func toggleLogin() {
         do { try LoginItem.set(!LoginItem.isEnabled) } catch {
